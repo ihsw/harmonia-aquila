@@ -7,8 +7,10 @@ import { WebPathResolver } from '../providers/path-resolver.js'
 
 import { getWebMcpToolRegistrations } from './mcp-tools/index.js'
 
-type HttpRequestWithBody = IncomingMessage & {
+export type HttpRequestWithBody = IncomingMessage & {
   body?: unknown
+  method: string
+  url: string
 }
 
 @Injectable()

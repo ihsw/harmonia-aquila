@@ -27,4 +27,4 @@ variables:
   - name: graphqlMetadataDestFilepath
     value: audiobooks/2-aggregated-files/metadata-corrected/GraphQL dry run.m4b
   - name: mcpProtocolVersion
-    value: '2025-11-25'
+    value: '2026-07-28'

@@ -82,8 +82,8 @@ describe('web MCP manage-albums summarize and organize tools', () => {
     expect(organizeTool?.inputSchema.properties.setAlbumArtist).toMatchObject({ type: 'string' })
     expect(organizeTool?.inputSchema.properties).not.toHaveProperty(['use', 'Scratch', 'Dir'].join(''))
 
-    const retiredCall = await callMcpTool(requireTestApp(), retiredToolName, {})
-    expect(getToolText(retiredCall)).toContain('not found')
+    await expect(callMcpTool(requireTestApp(), retiredToolName, {}))
+      .rejects.toThrow(/not found/i)
   })
 
   it('reads organize input from source and outputs to destination', async () => {

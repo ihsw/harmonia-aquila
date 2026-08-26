@@ -8,7 +8,7 @@ import { normalizeWebRoots, WebPathResolver, type WebRoots } from '../../src/web
 import { MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME } from '../../src/web/schemas/mcp/manage-albums.js'
 import { createTempDir, removeTempDir } from '../test-helpers.js'
 
-import { closeWebMcpTestApp, createWebMcpTestApp, postMcp, type WebMcpTestApp } from './mcp-test-helpers.js'
+import { callMcpTool, closeWebMcpTestApp, createWebMcpTestApp, listMcpTools, type WebMcpTestApp } from './mcp-test-helpers.js'
 
 vi.mock('../../src/lib/albums/organize-files.js', () => ({ organizeAlbumFiles: vi.fn() }))
 
@@ -99,28 +99,18 @@ describe('organize-files allowMultipleAlbums web surfaces', () => {
     }
 
     it('advertises allowMultipleAlbums as an optional boolean', async () => {
-      const response = await postMcp(requireTestApp().baseUrl, {
-        id: 70, jsonrpc: '2.0', method: 'tools/list', params: {},
-      })
-      const tools = (response.result as {
-        tools?: Array<{ inputSchema?: { properties?: Record<string, unknown> }, name?: string }>
-      }).tools ?? []
+      const { tools } = await listMcpTools(requireTestApp())
       const organizeTool = tools.find(tool => tool.name === MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME)
 
-      expect(organizeTool?.inputSchema?.properties?.allowMultipleAlbums).toMatchObject({
+      expect(organizeTool?.inputSchema.properties.allowMultipleAlbums).toMatchObject({
         type: 'boolean',
       })
     })
 
     it('forwards allowMultipleAlbums from a tool call', async () => {
-      await postMcp(requireTestApp().baseUrl, {
-        id: 71,
-        jsonrpc: '2.0',
-        method: 'tools/call',
-        params: {
-          arguments: { albumDir: 'music/', allowMultipleAlbums: true },
-          name: MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME,
-        },
+      await callMcpTool(requireTestApp(), MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {
+        albumDir: 'music/',
+        allowMultipleAlbums: true,
       })
 
       expect(organizeAlbumFiles).toHaveBeenCalledWith({

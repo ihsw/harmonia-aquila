@@ -7,7 +7,7 @@ import { normalizeWebRoots, WebPathResolver, type WebRoots } from '../../src/web
 import { MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME } from '../../src/web/schemas/mcp/manage-albums.js'
 import { createTempDir, removeTempDir } from '../test-helpers.js'
 
-import { closeWebMcpTestApp, createWebMcpTestApp, getToolText, postMcp, type WebMcpTestApp } from './mcp-test-helpers.js'
+import { callMcpTool, closeWebMcpTestApp, createWebMcpTestApp, getToolText, type WebMcpTestApp } from './mcp-test-helpers.js'
 
 vi.mock('../../src/lib/albums/organize-files.js', () => ({ organizeAlbumFiles: vi.fn() }))
 
@@ -48,13 +48,8 @@ describe('setMetadata year across REST, GraphQL, and MCP', () => {
     return testApp
   }
 
-  async function callTool(id: number, toolArguments: unknown) {
-    return postMcp(requireTestApp().baseUrl, {
-      id,
-      jsonrpc: '2.0',
-      method: 'tools/call',
-      params: { arguments: toolArguments, name: MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME },
-    })
+  async function callTool(toolArguments: Record<string, unknown>) {
+    return callMcpTool(requireTestApp(), MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, toolArguments)
   }
 
   it('forwards an identical year record from all three surfaces', async () => {
@@ -66,7 +61,7 @@ describe('setMetadata year across REST, GraphQL, and MCP', () => {
     await resolver.albumOrganizeFiles({ albumDir: 'album', setMetadata: [yearRecord] })
     const graphqlCall = vi.mocked(organizeAlbumFiles).mock.calls.at(-1)?.[0]
 
-    await callTool(1, { albumDir: 'album/', setMetadata: [yearRecord] })
+    await callTool({ albumDir: 'album/', setMetadata: [yearRecord] })
     const mcpCall = vi.mocked(organizeAlbumFiles).mock.calls.at(-1)?.[0]
 
     expect(restCall?.setMetadataRecords).toEqual([yearRecord])
@@ -85,7 +80,7 @@ describe('setMetadata year across REST, GraphQL, and MCP', () => {
   })
 
   it('rejects an out-of-range year at the MCP schema boundary', async () => {
-    const malformed = await callTool(2, {
+    const malformed = await callTool({
       albumDir: 'album/',
       setMetadata: [{ ...yearRecord, year: 12 }],
     })

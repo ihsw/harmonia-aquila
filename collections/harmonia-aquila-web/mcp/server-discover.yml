@@ -1,0 +1,65 @@
+info:
+  name: server-discover
+  type: http
+  seq: 26
+
+http:
+  method: POST
+  url: "{{baseUrl}}/mcp"
+  body:
+    type: json
+    data: |-
+      {
+        "jsonrpc": "2.0",
+        "id": 100,
+        "method": "server/discover",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "{{mcpProtocolVersion}}",
+            "io.modelcontextprotocol/clientInfo": {
+              "name": "bruno",
+              "version": "1.0.0"
+            },
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        req.setHeader("Accept", "application/json, text/event-stream");
+        req.setHeader("Content-Type", "application/json");
+        req.setHeader("MCP-Protocol-Version", bru.getEnvVar("mcpProtocolVersion"));
+        req.setHeader("MCP-Method", "server/discover");
+    - type: tests
+      code: |-
+        test("200 status code", function () {
+          expect(res.getStatus()).to.eql(200);
+        });
+
+        test("discovery advertises the current protocol and tool capability", function () {
+          const body = res.getBody();
+          const raw = typeof body === "string" ? body : JSON.stringify(body);
+          const isEventStream = /^(event|data):/.test(raw.trimStart());
+          const payload = isEventStream ? raw.slice(raw.lastIndexOf("data:") + 5).trim() : raw;
+          const json = typeof body === "string" ? JSON.parse(payload) : body;
+          const serverInfo = json.result._meta["io.modelcontextprotocol/serverInfo"];
+
+          expect(json).to.have.property("id", 100);
+          expect(json.result.supportedVersions).to.include(bru.getEnvVar("mcpProtocolVersion"));
+          expect(json).to.have.nested.property("result.capabilities.tools");
+          expect(serverInfo).to.have.property("name", "harmonia-aquila-web");
+        });
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

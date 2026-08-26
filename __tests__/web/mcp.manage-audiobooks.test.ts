@@ -15,7 +15,7 @@ import {
   MANAGE_AUDIOBOOKS_VALIDATE_TOOL_NAME,
 } from '../../src/web/schemas/mcp/manage-audiobooks.js'
 
-import { closeWebMcpTestApp, createWebMcpTestApp, getToolText, postMcp, type WebMcpTestApp } from './mcp-test-helpers.js'
+import { callMcpTool, closeWebMcpTestApp, createWebMcpTestApp, getToolText, type WebMcpTestApp } from './mcp-test-helpers.js'
 
 vi.mock('../../src/lib/audiobooks/validate.js', () => ({ validateAudiobook: vi.fn() }))
 vi.mock('../../src/lib/audiobooks/crawl.js', () => ({ crawlAudiobooks: vi.fn() }))
@@ -51,17 +51,17 @@ describe('web MCP manage-audiobooks tools', () => {
     vi.mocked(mergeAudiobooks).mockResolvedValue([{ action: 'merge' } as never])
     vi.mocked(setAudiobookMetadata).mockResolvedValue([{ action: 'metadata' } as never])
 
-    await callTool(1, MANAGE_AUDIOBOOKS_VALIDATE_TOOL_NAME, { fileName: 'book.m4b' })
-    await callTool(2, MANAGE_AUDIOBOOKS_CRAWL_TOOL_NAME, { dirName: 'series' })
-    await callTool(3, MANAGE_AUDIOBOOKS_COPY_AND_RENAME_TOOL_NAME, { execute: true, fileName: 'book.m4b' })
-    await callTool(4, MANAGE_AUDIOBOOKS_CONVERT_FILE_TOOL_NAME, {
+    await callTool(MANAGE_AUDIOBOOKS_VALIDATE_TOOL_NAME, { fileName: 'book.m4b' })
+    await callTool(MANAGE_AUDIOBOOKS_CRAWL_TOOL_NAME, { dirName: 'series' })
+    await callTool(MANAGE_AUDIOBOOKS_COPY_AND_RENAME_TOOL_NAME, { execute: true, fileName: 'book.m4b' })
+    await callTool(MANAGE_AUDIOBOOKS_CONVERT_FILE_TOOL_NAME, {
       author: 'Author',
       execute: true,
       fileName: ['disc1.mp3', 'disc2.mp3'],
       title: 'Title',
     })
-    await callTool(5, MANAGE_AUDIOBOOKS_MERGE_TOOL_NAME, { bypassMetadata: true, execute: true, jobs: 2 })
-    const metadataResponse = await callTool(6, MANAGE_AUDIOBOOKS_SET_METADATA_TOOL_NAME, {
+    await callTool(MANAGE_AUDIOBOOKS_MERGE_TOOL_NAME, { bypassMetadata: true, execute: true, jobs: 2 })
+    const metadataResponse = await callTool(MANAGE_AUDIOBOOKS_SET_METADATA_TOOL_NAME, {
       author: 'Author',
       destFilepath: 'book.m4b',
       execute: true,
@@ -103,9 +103,9 @@ describe('web MCP manage-audiobooks tools', () => {
   })
 
   it('rejects invalid and traversal inputs before invoking domain operations', async () => {
-    const emptyListResponse = await callTool(7, MANAGE_AUDIOBOOKS_CONVERT_FILE_TOOL_NAME, { fileName: [] })
-    const sourceTraversalResponse = await callTool(8, MANAGE_AUDIOBOOKS_COPY_AND_RENAME_TOOL_NAME, { fileName: '..' })
-    const destTraversalResponse = await callTool(9, MANAGE_AUDIOBOOKS_SET_METADATA_TOOL_NAME, {
+    const emptyListResponse = await callTool(MANAGE_AUDIOBOOKS_CONVERT_FILE_TOOL_NAME, { fileName: [] })
+    const sourceTraversalResponse = await callTool(MANAGE_AUDIOBOOKS_COPY_AND_RENAME_TOOL_NAME, { fileName: '..' })
+    const destTraversalResponse = await callTool(MANAGE_AUDIOBOOKS_SET_METADATA_TOOL_NAME, {
       author: 'Author',
       destFilepath: '../book.m4b',
       sourceFilepath: 'book-source.m4b',
@@ -120,16 +120,8 @@ describe('web MCP manage-audiobooks tools', () => {
     expect(setAudiobookMetadata).not.toHaveBeenCalled()
   })
 
-  async function callTool(id: number, name: string, toolArguments: unknown) {
-    return postMcp(requireTestApp().baseUrl, {
-      id,
-      jsonrpc: '2.0',
-      method: 'tools/call',
-      params: {
-        arguments: toolArguments,
-        name,
-      },
-    })
+  function callTool(name: string, toolArguments: Record<string, unknown>) {
+    return callMcpTool(requireTestApp(), name, toolArguments)
   }
 
   function requireTestApp(): WebMcpTestApp {

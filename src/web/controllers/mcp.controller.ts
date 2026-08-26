@@ -1,12 +1,8 @@
 import { localhostHostValidation, localhostOriginValidation } from '@modelcontextprotocol/node'
 import { Controller, Delete, Get, Inject, Post, Req, Res } from '@nestjs/common'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { ServerResponse } from 'node:http'
 
-import { WebMcpServerFactory } from '../servers/mcp-server.js'
-
-type HttpRequestWithBody = IncomingMessage & {
-  body?: unknown
-}
+import { type HttpRequestWithBody, WebMcpServerFactory } from '../servers/mcp-server.js'
 
 const validateLocalHost = localhostHostValidation()
 const validateLocalOrigin = localhostOriginValidation()

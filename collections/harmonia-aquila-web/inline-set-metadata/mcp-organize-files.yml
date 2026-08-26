@@ -17,13 +17,23 @@ http:
           "name": "manage_albums_organize_files",
           "arguments": {
             "albumDir": "./",
-            "setMetadata": [{
-              "filename": "track.mp3",
-              "artist": "Reviewed Artist",
-              "album": "Reviewed Album",
-              "trackNumber": 1,
-              "title": "Reviewed Title"
-            }]
+            "setMetadata": [
+              {
+                "filename": "track.mp3",
+                "artist": "Reviewed Artist",
+                "album": "Reviewed Album",
+                "trackNumber": 1,
+                "title": "Reviewed Title"
+              }
+            ]
+          },
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "{{mcpProtocolVersion}}",
+            "io.modelcontextprotocol/clientInfo": {
+              "name": "bruno",
+              "version": "1.0.0"
+            },
+            "io.modelcontextprotocol/clientCapabilities": {}
           }
         }
       }
@@ -34,12 +44,18 @@ runtime:
     - type: before-request
       code: |-
         req.setHeader("Accept", "application/json, text/event-stream");
+        req.setHeader("Content-Type", "application/json");
         req.setHeader("MCP-Protocol-Version", bru.getEnvVar("mcpProtocolVersion"));
+        req.setHeader("MCP-Method", "tools/call");
+        req.setHeader("MCP-Name", "manage_albums_organize_files");
     - type: tests
       code: |-
         test("MCP accepts inline records without writing", function () {
           const body = res.getBody();
-          const json = typeof body === "string" ? JSON.parse(body) : body;
+          const raw = typeof body === "string" ? body : JSON.stringify(body);
+          const isEventStream = /^(event|data):/.test(raw.trimStart());
+          const payload = isEventStream ? raw.slice(raw.lastIndexOf("data:") + 5).trim() : raw;
+          const json = typeof body === "string" ? JSON.parse(payload) : body;
           const rows = JSON.parse(json.result.content[0].text);
           expect(res.getStatus()).to.eql(200);
           expect(rows[0]).to.include({

@@ -18,6 +18,14 @@ http:
           "arguments": {
             "albumDir": "{{albumOrganizeDir}}",
             "ignoreNonAudioFiles": true
+          },
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "{{mcpProtocolVersion}}",
+            "io.modelcontextprotocol/clientInfo": {
+              "name": "bruno",
+              "version": "1.0.0"
+            },
+            "io.modelcontextprotocol/clientCapabilities": {}
           }
         }
       }
@@ -28,7 +36,10 @@ runtime:
     - type: before-request
       code: |-
         req.setHeader("Accept", "application/json, text/event-stream");
+        req.setHeader("Content-Type", "application/json");
         req.setHeader("MCP-Protocol-Version", bru.getEnvVar("mcpProtocolVersion"));
+        req.setHeader("MCP-Method", "tools/call");
+        req.setHeader("MCP-Name", "manage_albums_organize_files");
     - type: tests
       code: |-
         test("200 status code", function () {
@@ -37,7 +48,10 @@ runtime:
 
         test("source album plans output under the configured destination", function () {
           const body = res.getBody();
-          const json = typeof body === "string" ? JSON.parse(body) : body;
+          const raw = typeof body === "string" ? body : JSON.stringify(body);
+          const isEventStream = /^(event|data):/.test(raw.trimStart());
+          const payload = isEventStream ? raw.slice(raw.lastIndexOf("data:") + 5).trim() : raw;
+          const json = typeof body === "string" ? JSON.parse(payload) : body;
           const rows = JSON.parse(json.result.content[0].text);
 
           expect(json).to.have.property("id", 105);

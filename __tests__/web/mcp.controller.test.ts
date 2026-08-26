@@ -1,4 +1,4 @@
-import { request as httpRequest, type OutgoingHttpHeaders } from 'node:http'
+import { request as httpRequest, type OutgoingHttpHeaders, type Server } from 'node:http'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { WebPathResolver } from '../../src/web/providers/path-resolver.js'
@@ -134,6 +134,19 @@ describe('web MCP controller', () => {
     expect([first.status, second.status]).toEqual([200, 200])
     expect(first.headers.get('mcp-session-id')).toBeNull()
     expect(second.headers.get('mcp-session-id')).toBeNull()
+  })
+
+  it('leaves no open client, socket, server, or Nest handle after teardown', async () => {
+    const disposableApp = await createWebMcpTestApp()
+    const { app, baseUrl } = disposableApp
+
+    await closeWebMcpTestApp(disposableApp)
+
+    const { tools } = await listMcpTools(disposableApp)
+
+    expect((app.getHttpServer() as Server).listening).toBe(false)
+    expect(tools).toEqual([])
+    await expect(fetch(`${baseUrl}/mcp`, { method: 'POST' })).rejects.toThrow()
   })
 
   function requireTestApp(): WebMcpTestApp {

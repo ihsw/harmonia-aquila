@@ -4,6 +4,27 @@ Harmonia Aquila exposes its album and audiobook operations through a scoped,
 stateless Streamable HTTP MCP endpoint. The endpoint is part of `web serve`; the
 repository does not provide a separate stdio MCP entrypoint.
 
+## Protocol and packages
+
+The endpoint implements MCP protocol `2026-07-28` through the split v2
+TypeScript SDK: `@modelcontextprotocol/server` for the MCP handler and server
+composition, `@modelcontextprotocol/node` for the Node HTTP adapter and request
+guards, and `@modelcontextprotocol/client` in tests. Node 20 or newer is
+required (`engines.node: ">=20"`).
+
+**This is a breaking cutover.** Legacy 2025 clients are not supported. The
+handler is constructed with `legacy: 'reject'`, so a `2025-11-25` `initialize`
+request is answered with HTTP 400 naming the supported version, and no
+compatibility route, fallback transport, or session is created. Consumers must
+upgrade to a `2026-07-28` client before or with this deployment.
+
+The repository's only MCP client configuration is `.ai/mcp/mcp.json`, which
+points a client at `http://localhost:3000/mcp`. That format carries a URL and
+nothing else: it cannot express a protocol version, an initialization mode, or a
+response type, so it neither opts into nor blocks protocol fallback. Whether a
+connection is modern depends entirely on the connecting client's SDK, which must
+speak `2026-07-28`.
+
 ## Start the server
 
 Build the application and configure the two filesystem roots when starting
@@ -22,20 +43,38 @@ Each root must be an existing directory. The MCP endpoint is
 `http://127.0.0.1:3000/mcp` and identifies itself as
 `harmonia-aquila-web` version `1.0.0`.
 
-The endpoint accepts `POST`. `GET /mcp` returns 405. Each POST creates and
-closes its own MCP server and Streamable HTTP transport, so clients do not need
-to manage an MCP session ID. Responses are JSON rather than an SSE stream.
+The endpoint accepts `POST`; `GET /mcp` and `DELETE /mcp` return 405 with
+`Allow: POST`. One shared MCP handler serves every request and is closed once
+when the Nest application shuts down. Requests are stateless: no MCP session ID
+is issued or accepted. The response mode is negotiated automatically between a
+JSON body and an SSE stream, so clients must accept both.
 
-Requests should send these headers:
+Requests send these headers:
 
 ```http
 Accept: application/json, text/event-stream
 Content-Type: application/json
-MCP-Protocol-Version: 2025-11-25
+MCP-Protocol-Version: 2026-07-28
+MCP-Method: tools/call
+MCP-Name: manage_albums_list
 ```
 
-The protocol version is negotiated by `initialize`; the value above is the
-version exercised by the repository's integration and Bruno tests.
+`MCP-Method` carries the JSON-RPC method of the request. `MCP-Name` is added for
+`tools/call` and carries the tool name. The protocol version is not negotiated
+by an `initialize` handshake: a client discovers the server with
+`server/discover` and repeats its identity on every request in `params._meta`:
+
+```json
+{
+  "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+  "io.modelcontextprotocol/clientInfo": { "name": "your-client", "version": "1.0.0" },
+  "io.modelcontextprotocol/clientCapabilities": {}
+}
+```
+
+A `MCP-Protocol-Version` header that disagrees with the `_meta` protocol version
+is rejected with HTTP 400, as is a request that omits the required JSON-RPC
+fields.
 
 ## Tool surface
 
@@ -208,14 +247,21 @@ must not be treated as successful empty results.
 
 ## Example request
 
-After initialization, a client can list tools with a regular JSON-RPC request:
+Discovery and every later call carry the same per-request metadata. A
+`tools/list` request looks like this:
 
 ```json
 {
   "jsonrpc": "2.0",
   "id": 2,
   "method": "tools/list",
-  "params": {}
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": { "name": "your-client", "version": "1.0.0" },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
 }
 ```
 
@@ -244,7 +290,13 @@ authorization and cookie headers, and client filesystem paths are not logged.
 
 ## Verification
 
-The protocol tests cover initialization, deterministic discovery, annotations,
-native schemas, root resolution, traversal rejection, domain option mapping,
-tool errors, and dry-run safety. The Bruno collection under
-`collections/harmonia-aquila-web/mcp/` exercises the built HTTP endpoint.
+The protocol tests cover modern discovery, deterministic tool order,
+annotations, native schemas, root resolution, traversal rejection, domain option
+mapping, tool errors, dry-run safety, repeated stateless requests, and teardown
+without leaked handles. Semantic coverage runs through the official v2 `Client`
+pinned to `2026-07-28`; raw HTTP requests cover the negative transport and
+security cases — legacy `initialize` rejection, protocol header and `_meta`
+mismatch, malformed requests, Host and Origin guards, and non-POST methods. The
+Bruno collection under `collections/harmonia-aquila-web/mcp/` exercises the
+running HTTP endpoint, including a saved legacy `initialize` that must be
+rejected.

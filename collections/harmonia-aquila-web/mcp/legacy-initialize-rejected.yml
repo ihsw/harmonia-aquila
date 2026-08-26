@@ -1,7 +1,7 @@
 info:
-  name: initialize
+  name: legacy-initialize-rejected
   type: http
-  seq: 26
+  seq: 39
 
 http:
   method: POST
@@ -11,13 +11,13 @@ http:
     data: |-
       {
         "jsonrpc": "2.0",
-        "id": 100,
+        "id": 199,
         "method": "initialize",
         "params": {
-          "protocolVersion": "{{mcpProtocolVersion}}",
+          "protocolVersion": "2025-11-25",
           "capabilities": {},
           "clientInfo": {
-            "name": "bruno",
+            "name": "bruno-legacy",
             "version": "1.0.0"
           }
         }
@@ -29,29 +29,27 @@ runtime:
     - type: before-request
       code: |-
         req.setHeader("Accept", "application/json, text/event-stream");
-        req.setHeader("MCP-Protocol-Version", bru.getEnvVar("mcpProtocolVersion"));
+        req.setHeader("Content-Type", "application/json");
     - type: tests
       code: |-
-        test("200 status code", function () {
-          expect(res.getStatus()).to.eql(200);
+        test("legacy 2025 initialization is rejected", function () {
+          expect(res.getStatus()).to.eql(400);
         });
 
-        test("response advertises tool capability", function () {
+        test("rejection names the supported protocol and creates no session", function () {
           const body = res.getBody();
-          const json = typeof body === "string" ? JSON.parse(body) : body;
+          const raw = typeof body === "string" ? body : JSON.stringify(body);
 
-          expect(json).to.have.property("id", 100);
-          expect(json).to.have.nested.property("result.capabilities.tools");
-          expect(json).to.have.nested.property("result.serverInfo.name", "harmonia-aquila-web");
+          expect(raw).to.contain(bru.getEnvVar("mcpProtocolVersion"));
+          expect(res.getHeader("mcp-session-id")).to.eql(undefined);
         });
   assertions:
     - expression: res.status
       operator: eq
-      value: "200"
+      value: "400"
 
 settings:
   encodeUrl: true
   timeout: 0
   followRedirects: true
   maxRedirects: 5
-

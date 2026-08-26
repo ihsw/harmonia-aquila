@@ -199,90 +199,192 @@
 
 ### 4.3 Rewrite album MCP tests
 
-- [ ] Migrate album list/call tests from raw 2025 messages to the pinned v2
+- [x] Migrate album list/call tests from raw 2025 messages to the pinned v2
       client helpers.
-- [ ] Retain assertions for tool order, meaningful schema constraints, service
+- [x] Retain assertions for tool order, meaningful schema constraints, service
       arguments, defaults, dry-run behavior, confinement, and result semantics.
-- [ ] After each individual album MCP test file edit, run exactly
+- [x] After each individual album MCP test file edit, run exactly
       `npm run lint -- <that-modified-file>` before editing another source file.
+
+> note: The first migration pass renamed the raw helper to `postRawMcp` but left
+> three album call sites on the removed `postMcp`. Migrated
+> `album-set-metadata-year.test.ts` (6/6) and the MCP block of
+> `manage-albums-allow-multiple-albums.test.ts` (7/7) onto `callMcpTool` and
+> `listMcpTools`. In `mcp.manage-albums-operations.test.ts` the retired
+> `manage_albums_fix_tags` call now asserts a rejected protocol error instead of
+> a tool-error result: under v2 an unknown tool name is a protocol error, not
+> `isError` content (10/10).
+>
+> note: Per-file lint used `./node_modules/.bin/eslint <file>`. The `lint` npm
+> script is `eslint ./src ./__tests__`, so `npm run lint -- <file>` appends the
+> path to the hardcoded roots and lints all 163 files instead of one.
 
 ### 4.4 Rewrite audiobook MCP tests
 
-- [ ] Migrate audiobook list/call tests from raw 2025 messages to the pinned v2
+- [x] Migrate audiobook list/call tests from raw 2025 messages to the pinned v2
       client helpers.
-- [ ] Retain assertions for tool order, meaningful schema constraints, service
+- [x] Retain assertions for tool order, meaningful schema constraints, service
       arguments, defaults, dry-run behavior, confinement, and result semantics.
-- [ ] After each individual audiobook MCP test file edit, run exactly
+- [x] After each individual audiobook MCP test file edit, run exactly
       `npm run lint -- <that-modified-file>` before editing another source file.
+
+> note: `mcp.manage-audiobooks.test.ts` was the last raw-JSON-RPC caller and the
+> only source of the 20 whole-project lint errors (`error`-typed values from the
+> removed helper). Its nine call sites now use `callMcpTool`; domain-option,
+> default, confinement, and invalid-input assertions are unchanged (2/2).
+> Audiobook tool order stays asserted in `mcp.controller.test.ts` through
+> `EXPECTED_MCP_TOOL_NAMES`.
 
 ### 4.5 Add lifecycle regression coverage
 
-- [ ] Assert repeated stateless requests use the shared handler safely without
+- [x] Assert repeated stateless requests use the shared handler safely without
       session identifiers.
-- [ ] Assert test teardown leaves no open client, socket, server, or Nest handle.
-- [ ] Lint each modified test source immediately with
+- [x] Assert test teardown leaves no open client, socket, server, or Nest handle.
+- [x] Lint each modified test source immediately with
       `npm run lint -- <modified-file>`.
+
+> note: The stateless assertion already existed from 4.2 (`keeps repeated modern
+> requests stateless`, two raw requests, both without `mcp-session-id`). Added
+> `leaves no open client, socket, server, or Nest handle after teardown`: after
+> `closeWebMcpTestApp` the Nest HTTP server reports `listening === false`, a
+> fetch to the old base URL rejects, and the closed client lists no tools. The
+> installed client resolves `{ tools: [] }` on a closed transport rather than
+> rejecting, so the assertion documents that observed behavior.
 
 ## Phase 5 — Consumer assets and documentation
 
 ### 5.1 Rewrite the Bruno MCP collection
 
-- [ ] Change the MCP environment protocol value from `2025-11-25` to
+- [x] Change the MCP environment protocol value from `2025-11-25` to
       `2026-07-28`.
-- [ ] Remove or replace the legacy `initialize` request with modern
+- [x] Remove or replace the legacy `initialize` request with modern
       `server/discover`.
-- [ ] Rewrite every MCP list/call body with required modern `_meta`, client
+- [x] Rewrite every MCP list/call body with required modern `_meta`, client
       identity, and capabilities based on installed v2 public types.
-- [ ] Add required protocol/method/name headers and update response scripts to
+- [x] Add required protocol/method/name headers and update response scripts to
       tolerate valid JSON or SSE modern responses.
-- [ ] Search the entire collection and confirm no 2025 MCP fixtures or positive
+- [x] Search the entire collection and confirm no 2025 MCP fixtures or positive
       legacy assertions remain.
+
+> note: Fixtures were derived from the installed v2 client by instrumenting
+> `fetch` around a real `Client` session against the real app. Captured contract:
+> headers `Accept: application/json, text/event-stream`,
+> `Content-Type: application/json`, `MCP-Protocol-Version`, `MCP-Method`, plus
+> `MCP-Name` on `tools/call`; body `params._meta` with
+> `io.modelcontextprotocol/protocolVersion`, `.../clientInfo`, and
+> `.../clientCapabilities`. Discovery is `server/discover`, not `initialize`.
+> 18 request files were rewritten, `initialize.yml` became `server-discover.yml`,
+> and test scripts now unwrap an SSE `data:` frame before parsing.
+>
+> note: One deliberate 2025 fixture remains — `legacy-initialize-rejected.yml`
+> (seq 39) — asserting HTTP 400, the supported version in the body, and no
+> `mcp-session-id`. It is the negative assertion Phase 6.3 requires, not a
+> compatibility test.
 
 ### 5.2 Document the breaking cutover
 
-- [ ] Update `docs/mcp-server.md` with v2 packages, Node 20, current discovery,
+- [x] Update `docs/mcp-server.md` with v2 packages, Node 20, current discovery,
       per-request metadata, POST-only stateless behavior, JSON/SSE negotiation,
       request guards, lifecycle, and test strategy.
-- [ ] State prominently that legacy 2025 clients are unsupported and consumers
+- [x] State prominently that legacy 2025 clients are unsupported and consumers
       must upgrade before or with deployment.
-- [ ] Remove dual-era, initialization, JSON-only, or compatibility guidance.
+- [x] Remove dual-era, initialization, JSON-only, or compatibility guidance.
+
+> note: A new "Protocol and packages" section carries the split v2 packages,
+> Node 20 requirement, and the breaking-cutover warning. The former
+> "negotiated by `initialize`" and "Responses are JSON rather than an SSE
+> stream" claims were replaced with `server/discover`, per-request `_meta`, the
+> shared-handler lifecycle, and JSON/SSE negotiation.
 
 ### 5.3 Update remaining MCP configuration
 
-- [ ] Inspect `.ai/mcp/mcp.json` and other repository MCP configuration for
+- [x] Inspect `.ai/mcp/mcp.json` and other repository MCP configuration for
       assumptions about initialization, headers, response type, or protocol
       version.
-- [ ] Make only changes required for modern connection and document any client
+- [x] Make only changes required for modern connection and document any client
       configuration that cannot express the v2 contract.
-- [ ] Confirm configuration does not silently opt into protocol fallback.
+- [x] Confirm configuration does not silently opt into protocol fallback.
+
+> note: `.ai/mcp/mcp.json` is the repository's only MCP client configuration and
+> holds a single `url` (`http://localhost:3000/mcp`). It expresses no protocol
+> version, initialization mode, response type, or fallback switch, so no change
+> was required; `localhost` satisfies the loopback Host guard. The limitation is
+> now documented in `docs/mcp-server.md`.
 
 ## Phase 6 — Final verification
 
 ### 6.1 Run residue and structure checks
 
-- [ ] Search manifest, lockfile, source, tests, documentation, and collections
+- [x] Search manifest, lockfile, source, tests, documentation, and collections
       for `@modelcontextprotocol/sdk`, v1 transport imports, raw-shape
       registration, compatibility routing, legacy fallback, and `2025-11-25`.
-- [ ] Confirm `createMcpHandler` explicitly uses `legacy: 'reject'` and there is
+- [x] Confirm `createMcpHandler` explicitly uses `legacy: 'reject'` and there is
       only one shared modern HTTP path.
-- [ ] Review changed/new files against the 300-line target and split where
+- [x] Review changed/new files against the 300-line target and split where
       practical, linting each resulting source edit immediately.
+
+> note: No `@modelcontextprotocol/sdk` reference survives in the manifest,
+> lockfile, `src`, `__tests__`, `docs`, or `collections`; the remaining hits are
+> spec prose and the unrelated `mcp-typescript-developer` skill. No v1
+> transport, raw-shape registration, compatibility router, or fallback path
+> exists. `2025-11-25` survives only as negative material: two controller tests,
+> the `legacy-initialize-rejected` Bruno request, and the docs sentence stating
+> that such clients are rejected.
+>
+> note: One `createMcpHandler(..., { legacy: 'reject', responseMode: 'auto' })`,
+> one `toNodeHandler`, one `@Controller('mcp')` with a single `@Post()`. All
+> changed files are far below 300 lines (largest: 223, no split needed).
 
 ### 6.2 Run final automated checks
 
-- [ ] Only now run whole-project `npm run lint`.
-- [ ] Run the focused MCP/web test suite.
-- [ ] Run the complete test suite.
-- [ ] Run the repository build/type-check command.
-- [ ] Resolve failures without weakening modern-only assertions; lint every
+- [x] Only now run whole-project `npm run lint`.
+- [x] Run the focused MCP/web test suite.
+- [x] Run the complete test suite.
+- [x] Run the repository build/type-check command.
+- [x] Resolve failures without weakening modern-only assertions; lint every
       newly modified source file immediately before rerunning final checks.
+
+> note: Final results — whole-project `npm run lint` clean (0 problems);
+> `vitest run __tests__/web` 94 passed with 13 failures, all in the four
+> pre-existing macOS realpath files; full `npm test` 431 passed / 14 failed,
+> exactly the Phase 1.1 baseline set (the 14th is the pre-existing
+> `organize-files-album-art` assertion); `npm run build` exits 0. Every
+> migration-caused failure is gone and no modern-only assertion was weakened.
+>
+> note: Two type errors had to be fixed first — both introduced by this
+> migration and both invisible to the type-aware lint pass that 2.5 and 2.6
+> relied on. `NodeIncomingMessageLike` declares `method?: string` and
+> `url?: string`, which `exactOptionalPropertyTypes` refuses to accept from
+> `IncomingMessage`'s `string | undefined`, so `HttpRequestWithBody` now
+> requires both and is exported from `mcp-server.ts` for the controller to
+> share. `resolveOrganizeSourceOptions` declared required-but-undefined
+> `albumDir`/`albumDirs` parameters, which the v2 inferred input (optional
+> properties) cannot satisfy; they are now optional properties.
 
 ### 6.3 Run the live modern smoke suite
 
-- [ ] Start the local web server with the supported Node runtime.
-- [ ] Run the complete rewritten Bruno MCP collection against `/mcp`.
-- [ ] Confirm modern discovery, all tool list/call requests, JSON/SSE parsing,
+- [x] Start the local web server with the supported Node runtime.
+- [x] Run the complete rewritten Bruno MCP collection against `/mcp`.
+- [x] Confirm modern discovery, all tool list/call requests, JSON/SSE parsing,
       Host/Origin rules, and application behavior.
-- [ ] Confirm a saved 2025 initialization request fails and no fallback route or
+- [x] Confirm a saved 2025 initialization request fails and no fallback route or
       session is created.
-- [ ] Stop the server cleanly and record the final verification results.
+- [x] Stop the server cleanly and record the final verification results.
+
+> note: `etc/` is gitignored and empty in this checkout, so the smoke run used a
+> synthesized fixture root (ffmpeg-generated tagged MP3s plus a `cover.png`)
+> matching the three fixture-dependent environment variables:
+> `albums/2-fixed-tag-files` deliberately holds two artists under one album name
+> so the multi-artist conflict request still gets its `isError` result.
+>
+> note: `bru run mcp -r --env local` on Node 22.22.3 — **16/16 requests, 31/31
+> tests, 16/16 assertions passed**, covering `server/discover`, `tools/list`
+> (all ten tools), every tool call, and `legacy-initialize-rejected` (400, the
+> supported version named in the body, no `mcp-session-id`).
+>
+> note: Live guard checks by hand — loopback POST 200; non-loopback `Host` 403;
+> non-loopback `Origin` 403; `MCP-Protocol-Version` disagreeing with
+> `params._meta` 400; `GET /mcp` 405 with `Allow: POST`; no `mcp-session-id` on
+> any response; `content-type: application/json` under `responseMode: 'auto'`.
+> The destination root held 0 files after the run, so every dry run stayed a dry
+> run. The server was stopped with SIGTERM and released port 3000.

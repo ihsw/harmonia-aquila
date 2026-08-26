@@ -10,8 +10,8 @@ import { defineWebMcpTool, type WebMcpToolContext, type WebMcpToolRegistration }
 async function resolveOrganizeSourceOptions(
   context: WebMcpToolContext,
   input: {
-    albumDir: string | undefined
-    albumDirs: string[] | undefined
+    albumDir?: string | undefined
+    albumDirs?: string[] | undefined
   },
 ): Promise<{ sourceDir: string } | { sourceDirs: string[] }> {
   if (input.albumDir !== undefined && input.albumDirs !== undefined) {
