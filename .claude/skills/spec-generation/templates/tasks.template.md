@@ -5,7 +5,7 @@
 > - **DO NOT START** any task below until the user explicitly directs
 >   you to. This file is delivered as a plan, not as a work order.
 > - **No `npx`** in any form. Forbidden in **all** invocations
->   (no `--no-install`, no one-off jest runs, etc.). Any command line
+>   (no `--no-install`, no one-off vitest runs, etc.). Any command line
 >   containing the substring `npx` is a violation and must be rewritten
 >   before execution. Use `./node_modules/.bin/<tool>` or
 >   `npm run <script>` exclusively.
@@ -13,9 +13,9 @@
 >   (NFR-<n>). If a real bug surfaces elsewhere, STOP and surface it;
 >   do not patch silently.
 > - After **every** source code file modification (for example, a `.ts` edit),
->   run `npm run lint -- <modified-file>` and fix any reported issues before
->   moving on (NFR-1). This MUST lint only the file just modified. Do this per
->   source-code edit, not per-task.
+>   run `./node_modules/.bin/eslint <modified-file>` and fix any reported
+>   issues before moving on (NFR-1). This MUST lint only the file just
+>   modified. Do this per source-code edit, not per-task.
 > - Run whole-codebase `npm run lint` only as a last-call verification after all
 >   TypeScript modifications are complete.
 > - Mark the matching `- [x]` checkbox **immediately** when each task
@@ -28,7 +28,7 @@
 - [ ] Do **not** run whole-codebase `npm run lint` as a pre-flight baseline;
       reserve it for final verification after all TypeScript modifications are
       complete.
-- [ ] Run `<test command>` and capture pass/fail counts as the baseline.
+- [ ] Run `npm test` and capture pass/fail counts as the baseline.
 - [ ] <Other "before-state" checks: confirm dependency present, audit
       consumers, snapshot `git status`, etc.>
 
@@ -37,7 +37,8 @@
 ### 2.1 <Concrete sub-step>
 
 - [ ] <Imperative sentence: "Rewrite `<path>` per `design.md` §3.">
-- [ ] Run `npm run lint -- <modified-file>`. Fix issues. Re-run until clean.
+- [ ] Run `./node_modules/.bin/eslint <modified-file>`. Fix issues. Re-run
+      until clean.
 
 ## Phase 3 — <…repeat per file/component/area…>
 
@@ -52,8 +53,8 @@
 
 - [ ] `npm run lint` — whole-codebase last-call lint after all TypeScript
       modifications are complete; exit 0.
-- [ ] `<typecheck command>` — exit 0.
-- [ ] `<test command>` — exit 0; baseline pass count from Phase 1.x ±
+- [ ] `npm run build` — exit 0.
+- [ ] `npm test` — exit 0; baseline pass count from Phase 1.x ±
       documented changes.
 
 ### N-1.2 Scope verification

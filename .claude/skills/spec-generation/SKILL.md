@@ -1,6 +1,6 @@
 ---
 name: spec-generation
-description: Generate requirements, design, and task specifications for this repository.
+description: Generate requirements, design, and task specifications for this repository. Use when the user asks to create, write, or draft a spec, asks for requirements, design, or tasks documents, or asks to plan a non-trivial change, refactor, or migration before implementation starts.
 ---
 
 # Skill: Spec Generation
@@ -10,8 +10,7 @@ skill whenever the user asks for a "spec", "requirements + design + tasks",
 or any planning artifact that will guide implementation work.
 
 This skill formalizes patterns observed across the existing specs under
-`specs/2026-04-20/`, `2026-04-28/`, `2026-04-29/`, `2026-04-30/`,
-`2026-05-08/`, and `2026-05-09/`. Reuse those as concrete reference
+`specs/<YYYY-MM-DD>/`. Reuse the exemplars in §8 as concrete reference
 examples when in doubt.
 
 ---
@@ -33,9 +32,11 @@ questions answerable without a plan.
 
 ---
 
-## 2. Hard rules (from `AGENTS.md`)
+## 2. Hard rules
 
-These are non-negotiable and apply to every spec you generate:
+These are established repository conventions, observable in every spec
+under `specs/`. They are non-negotiable and apply to every spec you
+generate:
 
 1. **Folder name = today's date in `YYYY-MM-DD`.** Place the spec at
    `specs/<YYYY-MM-DD>/<feature-slug>/`. The date folder is the parent;
@@ -47,13 +48,16 @@ These are non-negotiable and apply to every spec you generate:
 3. **Do not start tasks** after generating the spec. Hand the plan to
    the user and stop. Wait for explicit "start" / "execute" /
    "proceed with tasks" before touching implementation files.
-4. **Every `requirements.md` MUST include an NFR that mandates running
-   the project's lint command against the exact modified source file after
-   every source code file modification** and fixing reported issues before
-   the change is considered complete. Phrase it as
+4. **Every `requirements.md` MUST include an NFR that mandates linting
+   the exact modified source file after every source code file
+   modification** and fixing reported issues before the change is
+   considered complete. Phrase it as
    `NFR-<n> — Lint after every source code file modification` and require
-   `npm run lint -- <modified-file>` rather than whole-codebase linting
-   during per-file edits.
+   `./node_modules/.bin/eslint <modified-file>` rather than whole-codebase
+   linting during per-file edits. Do **not** prescribe
+   `npm run lint -- <modified-file>`: the `lint` script is
+   `eslint ./src ./__tests__`, so npm appends that path instead of
+   replacing the hardcoded ones and the whole tree is linted anyway.
 5. **Every `tasks.md` MUST have a `- [ ]` checkbox under every task
    heading** so progress is resumable. Sub-tasks are also checkboxes.
 6. **Mark `- [x]` immediately** when each task is finished — not at the
@@ -78,7 +82,7 @@ specs/<YYYY-MM-DD>/<feature-slug>/
 
 Optionally add a short `README.md` (≤ 15 lines) when the spec benefits
 from a one-paragraph orientation + links to the three files. See
-`specs/2026-04-28/code-check-folder-parity/README.md` for the canonical
+`specs/2026-07-23/add-manage-albums-list/README.md` for the canonical
 shape.
 
 Templates live alongside this skill at:
@@ -116,10 +120,11 @@ Follow this sequence, stopping after step 5:
    Every task heading MUST have at least one `- [ ]` subtask. Open
    the file with a "Hard constraints (re-read before starting)"
    blockquote that restates: do-not-start, no-`npx`, scope limits,
-   lint-after-every-source-code-edit using `npm run lint -- <modified-file>`,
-   mark-`[x]`-immediately, and reserve whole-codebase `npm run lint` for the
-   final verification phase after all TypeScript modifications are complete
-   (including not using whole-codebase lint as a pre-flight baseline).
+   lint-after-every-source-code-edit using
+   `./node_modules/.bin/eslint <modified-file>`, mark-`[x]`-immediately, and
+   reserve whole-codebase `npm run lint` for the final verification phase
+   after all TypeScript modifications are complete (including not using
+   whole-codebase lint as a pre-flight baseline).
 6. **STOP.** Do not run lint, do not edit source. Tell the user the
    spec is ready and which folder it lives in. Wait for them to
    direct execution.
@@ -156,18 +161,18 @@ Follow this sequence, stopping after step 5:
 
 Use these wordings when applicable. They appear in nearly every spec:
 
-- `NFR — Lint after every source code file modification.` Mandatory (per
-  `AGENTS.md`). The required command form is
-  `npm run lint -- <modified-file>` so only the file just modified is linted
-  during implementation. Whole-codebase `npm run lint` is reserved for the
-  final verification phase after all TypeScript modifications are complete.
-- `NFR — No npx.` Mandatory (per `AGENTS.md`). Forbid `npx` in **all**
-  forms (no `--no-install`, no one-off jest invocations). Tell the
+- `NFR — Lint after every source code file modification.` Mandatory. The
+  required command form is `./node_modules/.bin/eslint <modified-file>` so
+  only the file just modified is linted during implementation.
+  Whole-codebase `npm run lint` is reserved for the final verification
+  phase after all TypeScript modifications are complete.
+- `NFR — No npx.` Mandatory. Forbid `npx` in **all**
+  forms (no `--no-install`, no one-off vitest invocations). Tell the
   agent to use `./node_modules/.bin/<tool>` or `npm run <script>`.
-- `NFR — File size ≤ 200 lines.` (per `.github/copilot-instructions.md`
-  "Keep component under 200 lines").
+- `NFR — File size ≤ 200 lines.` The established convention across the
+  specs in this repository.
 - `NFR — Strict TypeScript / no any.`
-- `NFR — Type-check (`npm run build:ts`) MUST exit 0.`
+- `NFR — Build and type-check (`npm run build`) MUST exit 0.`
 - `NFR — Tests (`npm test`) MUST exit 0.`
 - `NFR — Scope discipline.` E.g. `git diff --stat <forbidden-path>` is
   empty after the spec.
@@ -186,13 +191,16 @@ Use these wordings when applicable. They appear in nearly every spec:
   directly).
 - ❌ Tasks without checkboxes, or checkboxes only at the phase level.
 - ❌ Using `npx` in any example command in `tasks.md` or `design.md`.
-- ❌ Using `pnpm`/`yarn` examples — this monorepo is `npm`-based.
+- ❌ Using `pnpm`/`yarn` examples — this project is `npm`-based.
 - ❌ Vague FRs ("the code should be cleaner"). Every FR is testable
   and observable.
 - ❌ Omitting "Out of scope". A bare "In scope" list invites drift.
 - ❌ Skipping the lint NFR.
-- ❌ Modifying `apps/web-ui` from a `packages/ui` spec (or vice versa)
-  without an explicit, justified scope expansion.
+- ❌ Prescribing `npm run lint -- <modified-file>` as a per-file lint. The
+  `lint` script has hardcoded paths, so that command lints the whole tree.
+- ❌ Widening the blast radius mid-spec — for example editing `src/web/**`
+  from a spec scoped to `src/commands/**` — without an explicit, justified
+  scope expansion.
 
 ---
 
@@ -202,8 +210,10 @@ When unsure, study these as exemplars:
 
 | Spec | Why it's a good reference |
 | ---- | ------------------------- |
-| `specs/2026-04-29/code-check-api-in-ui-package/` | Clean additive package extraction; tight scope; typical NFR set; execution-note pattern in `tasks.md`. |
-| `specs/2026-04-28/code-check-folder-parity/` | Folder-restructure spec with backwards-compat facade; thorough phased tasks. |
-| `specs/2026-04-30/refactor-code-check-ui-containers/` | Pattern-shift refactor; has before/after code blocks and a component-by-component mapping table. |
-| `specs/2026-05-08/migrate-code-check-api-handlers/` | Strict "no edits in `apps/web-ui`" boundary; rich FR-4 error-string parity table. |
-| `specs/2026-05-09/wire-web-ui-code-check-handlers/` | Closes the loop on a prior additive spec; demonstrates cross-spec cross-references and an FR-7a "permitted exception" clause. |
+| `specs/2026-07-23/add-manage-albums-list/` | Clean additive feature across CLI, REST, GraphQL, and MCP; tight scope; typical NFR set; canonical `README.md`. |
+| `specs/2026-07-19/reorganize-web-files/` | Folder-restructure spec with a file-by-file move table and thoroughly phased tasks. |
+| `specs/2026-07-19/refactor-mcp-tool-registration/` | Pattern-shift refactor; before/after code blocks and a component-by-component mapping table. |
+| `specs/2026-08-01/migrate-fix-tags-into-organize-files/` | Migration folding one command into another; rich parity tables and firm out-of-scope discipline. |
+| `specs/2026-08-06/allow-multiple-albums-in-organize-files/` | Large spec split into `design.md` + `design-testing.md` once the line target was exceeded. |
+| `specs/2026-07-19/add-remaining-mcp-tools/` | Follows a prior spec; demonstrates the "The 2026-MM-DD spec `<slug>` …" cross-reference convention. |
+| `specs/2026-08-25/migrate-mcp-typescript-sdk-v2/` | Most recent spec; current NFR wording and acceptance-criteria style. |

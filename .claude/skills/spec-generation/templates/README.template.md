@@ -1,8 +1,8 @@
-# <Title> (<scope, e.g. packages/ui>)
+# <Title> (<scope, e.g. src/web>)
 
-<One-paragraph orientation: what this spec changes, in which package(s),
-and the most important boundary the spec respects (e.g. "no edits to
-`apps/web-ui`").>
+<One-paragraph orientation: what this spec changes, in which area(s) of
+the codebase, and the most important boundary the spec respects (e.g. "no
+edits to `src/commands`").>
 
 Scope: **<scope path> only.** No changes to <forbidden paths>.
 

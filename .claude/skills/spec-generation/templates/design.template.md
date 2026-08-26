@@ -80,14 +80,14 @@ ordering, schema choices, mock strategy, etc.>
 ## 9. Verification
 
 After every source code file edit:
-1. `npm run lint -- <modified-file>` — lint only the file just modified
-   (NFR-1)
+1. `./node_modules/.bin/eslint <modified-file>` — lint only the file just
+   modified (NFR-1)
 
 Once at end of spec:
 1. `npm run lint` — whole-codebase last-call lint after all TypeScript
    modifications are complete; must exit 0
-2. `<typecheck command>` — must exit 0
-3. `<test command>` — must exit 0
+2. `npm run build` — must exit 0
+3. `npm test` — must exit 0
 4. `git --no-pager diff --stat <forbidden path>` — must be empty
 
 ## 10. Open decisions (optional)
