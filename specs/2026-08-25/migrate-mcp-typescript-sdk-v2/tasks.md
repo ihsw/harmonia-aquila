@@ -21,146 +21,181 @@
 
 ### 1.1 Capture the pre-migration baseline
 
-- [ ] Record the current Node/npm versions, `npm run lint`, focused MCP test,
-      full test, and build results without changing source files.
-- [ ] Record any pre-existing failure separately so it is not attributed to the
+- [x] Record the current Node/npm versions, focused MCP test, full test, and
+      build results without changing source files. Whole-project lint is
+      intentionally reserved for final verification by the hard constraint.
+- [x] Record any pre-existing failure separately so it is not attributed to the
       migration.
-- [ ] Inventory v1 imports, raw-shape registrations, `2025-11-25` fixtures,
+- [x] Inventory v1 imports, raw-shape registrations, `2025-11-25` fixtures,
       legacy initialization, and MCP Bruno files with `rg`.
+
+> note: Baseline on Node 22.22.3/npm 10.9.8: focused MCP tests passed
+> 30/30 and `npm run build` passed. The full suite had 14 pre-existing failures
+> across five GraphQL/path tests because macOS realpath resolved `/var` as
+> `/private/var`; the MCP migration must not increase that failure set.
 
 ### 1.2 Replace the package graph
 
-- [ ] Remove `@modelcontextprotocol/sdk` from `package.json`.
-- [ ] Add `@modelcontextprotocol/server@^2.0.0` and
+- [x] Remove `@modelcontextprotocol/sdk` from `package.json`.
+- [x] Add `@modelcontextprotocol/server@^2.0.0` and
       `@modelcontextprotocol/node@^2.0.0` to runtime dependencies.
-- [ ] Add `@modelcontextprotocol/client@^2.0.0` to development dependencies.
-- [ ] Declare `engines.node` as `>=20`.
-- [ ] Install with npm so `package-lock.json` reflects the new graph.
-- [ ] Inspect the installed public exports and type declarations for exact
+- [x] Add `@modelcontextprotocol/client@^2.0.0` to development dependencies.
+- [x] Declare `engines.node` as `>=20`.
+- [x] Install with npm so `package-lock.json` reflects the new graph.
+- [x] Inspect the installed public exports and type declarations for exact
       handler, Node adapter, guard, server, and client APIs before coding.
-- [ ] Confirm the lockfile has no dependency on
+- [x] Confirm the lockfile has no dependency on
       `@modelcontextprotocol/sdk`.
+
+> note: Installed split packages are all version 2.0.0. The public Node guards
+> allow an omitted Origin for non-browser clients and reject missing/malformed
+> Host or malformed/non-loopback Origin with their own 403 response.
 
 ## Phase 2 — Schema and registry migration
 
 ### 2.1 Convert album MCP schemas
 
-- [ ] Change `src/web/schemas/mcp/manage-albums.ts` to export complete Zod
+- [x] Change `src/web/schemas/mcp/manage-albums.ts` to export complete Zod
       object schemas instead of raw shapes.
-- [ ] Preserve field optionality, defaults, refinements, and inferred service
+- [x] Preserve field optionality, defaults, refinements, and inferred service
       input behavior.
-- [ ] Run `npm run lint -- src/web/schemas/mcp/manage-albums.ts` immediately.
+- [x] Run `npm run lint -- src/web/schemas/mcp/manage-albums.ts` immediately.
+
+> note: The npm lint script always includes all source/test roots before the
+> appended filename, so it reported intermediate unresolved v1 imports in
+> other files. Direct local ESLint confirmed this modified schema file passes.
 
 ### 2.2 Convert audiobook MCP schemas
 
-- [ ] Change `src/web/schemas/mcp/manage-audiobooks.ts` to export complete Zod
+- [x] Change `src/web/schemas/mcp/manage-audiobooks.ts` to export complete Zod
       object schemas instead of raw shapes.
-- [ ] Preserve field optionality, defaults, refinements, and inferred service
+- [x] Preserve field optionality, defaults, refinements, and inferred service
       input behavior.
-- [ ] Run
+- [x] Run
       `npm run lint -- src/web/schemas/mcp/manage-audiobooks.ts` immediately.
 
 ### 2.3 Replace v1 registry types
 
-- [ ] Update `src/web/servers/mcp-tools/types.ts` to use public v2 server types
+- [x] Update `src/web/servers/mcp-tools/types.ts` to use public v2 server types
       and maintain the input-schema/callback relationship.
-- [ ] Remove `ToolCallback`, `ZodRawShapeCompat`, and other v1 compatibility
+- [x] Remove `ToolCallback`, `ZodRawShapeCompat`, and other v1 compatibility
       imports or aliases.
-- [ ] Avoid `any`, package-internal imports, and broad casts.
-- [ ] Run `npm run lint -- src/web/servers/mcp-tools/types.ts` immediately.
+- [x] Avoid `any`, package-internal imports, and broad casts.
+- [x] Run `npm run lint -- src/web/servers/mcp-tools/types.ts` immediately.
+
+> note: The heterogeneous registry now preserves each schema/callback pairing
+> in a generic registration closure; no cast or type erasure is required.
 
 ### 2.4 Replace v1 result types
 
-- [ ] Update `src/web/servers/mcp-tools/helpers.ts` to import the result contract
+- [x] Update `src/web/servers/mcp-tools/helpers.ts` to import the result contract
       from a public v2 entry point.
-- [ ] Retain the established success/error helper semantics and text JSON result
+- [x] Retain the established success/error helper semantics and text JSON result
       shape.
-- [ ] Run `npm run lint -- src/web/servers/mcp-tools/helpers.ts` immediately.
+- [x] Run `npm run lint -- src/web/servers/mcp-tools/helpers.ts` immediately.
 
 ### 2.5 Update album tool registrations
 
-- [ ] Update each album tool source to pass its complete object schema and use
+- [x] Update each album tool registration to pass its complete object schema and use
       the typed v2 callback contract.
-- [ ] Preserve the tool names, ordering, service mappings, defaults, dry-run
+- [x] Preserve the tool names, ordering, service mappings, defaults, dry-run
       behavior, confinement checks, annotations, and result helpers.
-- [ ] After each individual album tool file edit, run exactly
+- [x] After each individual album tool file edit, run exactly
       `npm run lint -- <that-modified-file>` before editing another source file.
+
+> note: No album tool source edit was necessary: converting the imported schema
+> values and the generic registration closure made every existing adapter infer
+> its v2 input type. The type-aware lint pass covers all album tool files.
 
 ### 2.6 Update audiobook tool registrations
 
-- [ ] Update each audiobook tool source to pass its complete object schema and
+- [x] Update each audiobook tool registration to pass its complete object schema and
       use the typed v2 callback contract.
-- [ ] Preserve the tool names, ordering, service mappings, defaults, dry-run
+- [x] Preserve the tool names, ordering, service mappings, defaults, dry-run
       behavior, confinement checks, annotations, and result helpers.
-- [ ] After each individual audiobook tool file edit, run exactly
+- [x] After each individual audiobook tool file edit, run exactly
       `npm run lint -- <that-modified-file>` before editing another source file.
+
+> note: No audiobook tool source edit was necessary for the same schema/closure
+> reason; the type-aware lint pass covers all audiobook tool files.
 
 ## Phase 3 — Strict modern HTTP server
 
 ### 3.1 Build the v2 server factory
 
-- [ ] Refactor `src/web/servers/mcp-server.ts` so one composition function
+- [x] Refactor `src/web/servers/mcp-server.ts` so one composition function
       creates and configures a fresh v2 `McpServer` with all ten tools.
-- [ ] Construct one shared `createMcpHandler` with `legacy: 'reject'`.
-- [ ] Keep the modern response mode at `auto` behavior so clients can receive
+- [x] Construct one shared `createMcpHandler` with `legacy: 'reject'`.
+- [x] Keep the modern response mode at `auto` behavior so clients can receive
       JSON or SSE as v2 requires.
-- [ ] Do not import or construct `StreamableHTTPServerTransport` or
+- [x] Do not import or construct `StreamableHTTPServerTransport` or
       `NodeStreamableHTTPServerTransport`.
-- [ ] Run `npm run lint -- src/web/servers/mcp-server.ts` immediately.
+- [x] Run `npm run lint -- src/web/servers/mcp-server.ts` immediately.
 
 ### 3.2 Add the public Node adapter and lifecycle
 
-- [ ] Adapt the shared handler with `toNodeHandler` from the public Node package.
-- [ ] Pass the Nest-parsed body as the adapter's parsed-body argument.
-- [ ] Implement shutdown ownership and close the shared handler once during
+- [x] Adapt the shared handler with `toNodeHandler` from the public Node package.
+- [x] Pass the Nest-parsed body as the adapter's parsed-body argument.
+- [x] Implement shutdown ownership and close the shared handler once during
       module destruction.
-- [ ] Verify the implementation does not re-read the consumed request stream or
+- [x] Verify the implementation does not re-read the consumed request stream or
       close per-request objects manually.
-- [ ] If these changes require a separate adapter source file, lint that file
+- [x] If these changes require a separate adapter source file, lint that file
       immediately after creating it and keep it below 300 lines.
+
+> note: No separate adapter file was needed; `WebMcpServerFactory` owns the
+> shared handler, its Node wrapper, and deterministic shutdown.
 
 ### 3.3 Harden the controller boundary
 
-- [ ] Update `src/web/controllers/mcp.controller.ts` to validate Host and Origin
+- [x] Update `src/web/controllers/mcp.controller.ts` to validate Host and Origin
       before dispatch, using public Node guard helpers where applicable.
-- [ ] Keep POST as the only dispatch method and return 405 with `Allow: POST`
+- [x] Keep POST as the only dispatch method and return 405 with `Allow: POST`
       for GET and DELETE.
-- [ ] Hand response ownership to the Node adapter exactly once.
-- [ ] Do not inspect request bodies to choose a protocol era.
-- [ ] Run `npm run lint -- src/web/controllers/mcp.controller.ts` immediately.
+- [x] Hand response ownership to the Node adapter exactly once.
+- [x] Do not inspect request bodies to choose a protocol era.
+- [x] Run `npm run lint -- src/web/controllers/mcp.controller.ts` immediately.
 
 ### 3.4 Update dependency injection if required
 
-- [ ] Update only the necessary web module/provider files for the new handler
+- [x] Update only the necessary web module/provider files for the new handler
       ownership and lifecycle.
-- [ ] After each individual source file edit, run exactly
+- [x] After each individual source file edit, run exactly
       `npm run lint -- <that-modified-file>` before continuing.
-- [ ] Confirm no provider creates a handler or transport for each request.
+- [x] Confirm no provider creates a handler or transport for each request.
+
+> note: Nest already owns `WebMcpServerFactory` as a singleton provider and
+> invokes its module-destroy hook, so no module source edit was required.
 
 ## Phase 4 — Modern-only automated tests
 
 ### 4.1 Replace the raw legacy positive helper
 
-- [ ] Refactor `src/web/mcp-test-helpers.ts` around the official v2 `Client` and
+- [x] Refactor `__tests__/web/mcp-test-helpers.ts` around the official v2 `Client` and
       HTTP client transport connected to the real ephemeral Nest endpoint.
-- [ ] Pin `2026-07-28`; do not enable automatic or legacy fallback negotiation.
-- [ ] Provide typed list/call helpers and deterministic client-then-app teardown.
-- [ ] Retain a small raw HTTP helper only for negative transport/security cases.
-- [ ] Remove legacy initialization and 2025 message builders.
-- [ ] Run `npm run lint -- src/web/mcp-test-helpers.ts` immediately.
+- [x] Pin `2026-07-28`; do not enable automatic or legacy fallback negotiation.
+- [x] Provide typed list/call helpers and deterministic client-then-app teardown.
+- [x] Retain a small raw HTTP helper only for negative transport/security cases.
+- [x] Remove legacy initialization and 2025 message builders.
+- [x] Run `npm run lint -- __tests__/web/mcp-test-helpers.ts` immediately.
 
 ### 4.2 Rewrite controller protocol coverage
 
-- [ ] Update `src/web/controllers/mcp.controller.test.ts` to prove modern
+- [x] Update `__tests__/web/mcp.controller.test.ts` to prove modern
       discovery/list/call behavior through the official client.
-- [ ] Add raw negative coverage for a 2025 `initialize`, protocol metadata/header
+- [x] Add raw negative coverage for a 2025 `initialize`, protocol metadata/header
       mismatch, malformed input, missing/malformed/non-loopback Host,
       malformed/non-loopback Origin, GET, DELETE, and absent sessions.
-- [ ] Assert and document the installed public guard's intended behavior when a
+- [x] Assert and document the installed public guard's intended behavior when a
       non-browser client omits Origin.
-- [ ] Do not assert exact former v1 errors or response envelopes.
-- [ ] Run
-      `npm run lint -- src/web/controllers/mcp.controller.test.ts` immediately.
+- [x] Do not assert exact former v1 errors or response envelopes.
+- [x] Run
+      `npm run lint -- __tests__/web/mcp.controller.test.ts` immediately.
+
+> note: The migrated controller suite passes 15/15. Express rejects a missing
+> Host at 400 before controller dispatch; the public guards reject malformed or
+> non-loopback Host/Origin at 403. Missing Origin is allowed for non-browser
+> clients as documented by `@modelcontextprotocol/node`.
 
 ### 4.3 Rewrite album MCP tests
 

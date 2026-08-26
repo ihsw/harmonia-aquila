@@ -78,16 +78,16 @@ single narrow type boundary documented and compile-time tested.
 
 Keep the current ten names and order:
 
-1. `show-album-metadata`
-2. `validate-albums`
-3. `repair-album-metadata`
-4. `deduplicate-albums`
-5. `organize-albums`
-6. `show-audiobook-metadata`
-7. `validate-audiobooks`
-8. `repair-audiobook-metadata`
-9. `deduplicate-audiobooks`
-10. `organize-audiobooks`
+1. `manage_albums_list`
+2. `manage_albums_summarize_source_dir`
+3. `manage_albums_validate`
+4. `manage_albums_organize_files`
+5. `manage_audiobooks_validate`
+6. `manage_audiobooks_crawl`
+7. `manage_audiobooks_copy_and_rename`
+8. `manage_audiobooks_convert_file`
+9. `manage_audiobooks_merge`
+10. `manage_audiobooks_set_metadata`
 
 Retain current service calls, default values, dry-run safety, path confinement,
 annotations, tool error semantics, and text JSON success payloads. This is a
@@ -278,4 +278,3 @@ Also search the manifest, lockfile, source, tests, documentation, and collection
 for the removed v1 package, legacy transports, compatibility routing, and
 `2025-11-25`. Start the server and run the full Bruno MCP collection as the
 final modern-protocol smoke test.
-

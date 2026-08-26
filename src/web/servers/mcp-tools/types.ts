@@ -1,6 +1,9 @@
-import type { ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js'
-import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
+import type {
+  McpServer,
+  StandardSchemaWithJSON,
+  ToolAnnotations,
+  ToolCallback,
+} from '@modelcontextprotocol/server'
 
 import type { WebPathResolver } from '../../providers/path-resolver.js'
 
@@ -8,7 +11,7 @@ export interface WebMcpToolContext {
   pathResolver: WebPathResolver
 }
 
-interface WebMcpToolOptions<InputSchema extends ZodRawShapeCompat> {
+interface WebMcpToolOptions<InputSchema extends StandardSchemaWithJSON> {
   _meta?: Record<string, unknown>
   annotations?: ToolAnnotations
   description?: string
@@ -16,20 +19,24 @@ interface WebMcpToolOptions<InputSchema extends ZodRawShapeCompat> {
   title?: string
 }
 
-interface WebMcpToolDefinition<InputSchema extends ZodRawShapeCompat> {
+interface WebMcpToolDefinition<InputSchema extends StandardSchemaWithJSON> {
   handler: ToolCallback<InputSchema>
   name: string
   options: WebMcpToolOptions<InputSchema>
 }
 
 export interface WebMcpToolRegistration {
-  handler: ToolCallback<ZodRawShapeCompat>
   name: string
-  options: WebMcpToolOptions<ZodRawShapeCompat>
+  register: (server: McpServer) => void
 }
 
-export function defineWebMcpTool<InputSchema extends ZodRawShapeCompat>(
+export function defineWebMcpTool<InputSchema extends StandardSchemaWithJSON>(
   tool: WebMcpToolDefinition<InputSchema>,
 ): WebMcpToolRegistration {
-  return tool
+  return {
+    name: tool.name,
+    register: (server) => {
+      server.registerTool(tool.name, tool.options, tool.handler)
+    },
+  }
 }

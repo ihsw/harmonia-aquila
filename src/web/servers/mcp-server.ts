@@ -1,6 +1,6 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
-import { Inject, Injectable } from '@nestjs/common'
+import { type NodeMcpRequestHandler, toNodeHandler } from '@modelcontextprotocol/node'
+import { createMcpHandler, type McpHttpHandler, McpServer } from '@modelcontextprotocol/server'
+import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
 import { WebPathResolver } from '../providers/path-resolver.js'
@@ -12,22 +12,24 @@ type HttpRequestWithBody = IncomingMessage & {
 }
 
 @Injectable()
-export class WebMcpServerFactory {
-  public constructor(@Inject(WebPathResolver) private readonly pathResolver: WebPathResolver) {}
+export class WebMcpServerFactory implements OnModuleDestroy {
+  private readonly handler: McpHttpHandler
+  private readonly nodeHandler: NodeMcpRequestHandler
+
+  public constructor(@Inject(WebPathResolver) private readonly pathResolver: WebPathResolver) {
+    this.handler = createMcpHandler(() => this.createServer(), {
+      legacy: 'reject',
+      responseMode: 'auto',
+    })
+    this.nodeHandler = toNodeHandler(this.handler)
+  }
 
   public async handleHttpRequest(request: HttpRequestWithBody, response: ServerResponse): Promise<void> {
-    const server = this.createServer()
-    const transport = new StreamableHTTPServerTransport({
-      enableJsonResponse: true,
-    })
+    await this.nodeHandler(request, response, request.body)
+  }
 
-    try {
-      await server.connect(transport as Parameters<McpServer['connect']>[0])
-      await transport.handleRequest(request, response, request.body)
-    }
-    finally {
-      await server.close()
-    }
+  public async onModuleDestroy(): Promise<void> {
+    await this.handler.close()
   }
 
   private createServer(): McpServer {
@@ -37,9 +39,10 @@ export class WebMcpServerFactory {
     })
     const context = { pathResolver: this.pathResolver }
 
-    return getWebMcpToolRegistrations(context).reduce((registeredServer, tool) => {
-      registeredServer.registerTool(tool.name, tool.options, tool.handler)
-      return registeredServer
-    }, server)
+    for (const tool of getWebMcpToolRegistrations(context)) {
+      tool.register(server)
+    }
+
+    return server
   }
 }

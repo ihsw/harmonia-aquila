@@ -4,7 +4,7 @@ import { organizeAlbumFiles } from '../../src/lib/albums/organize-files.js'
 import { MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME } from '../../src/web/schemas/mcp/manage-albums.js'
 
 import { makeWholeAlbumMetadataRecords } from './album-set-metadata-fixture.js'
-import { closeWebMcpTestApp, createWebMcpTestApp, getToolText, postMcp, type WebMcpTestApp } from './mcp-test-helpers.js'
+import { callMcpTool, closeWebMcpTestApp, createWebMcpTestApp, getToolText, listMcpTools, type WebMcpTestApp } from './mcp-test-helpers.js'
 
 vi.mock('../../src/lib/albums/organize-files.js', () => ({ organizeAlbumFiles: vi.fn() }))
 
@@ -23,15 +23,10 @@ describe('web MCP organize inline setMetadata', () => {
   })
 
   it('discovers a non-empty array of typed metadata records', async () => {
-    const response = await postMcp(requireTestApp().baseUrl, {
-      id: 40, jsonrpc: '2.0', method: 'tools/list', params: {},
-    })
-    const tools = (response.result as {
-      tools?: Array<{ inputSchema?: { properties?: Record<string, unknown> }, name?: string }>
-    }).tools ?? []
+    const { tools } = await listMcpTools(requireTestApp())
     const organizeTool = tools.find(tool => tool.name === MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME)
 
-    expect(organizeTool?.inputSchema?.properties?.setMetadata).toMatchObject({
+    expect(organizeTool?.inputSchema.properties.setMetadata).toMatchObject({
       items: {
         properties: {
           album: { type: 'string' },
@@ -50,7 +45,7 @@ describe('web MCP organize inline setMetadata', () => {
 
   it('maps inline records to the in-memory domain option', async () => {
     const records = makeWholeAlbumMetadataRecords()
-    await callTool(41, { albumDir: 'music/', execute: true, setMetadata: records })
+    await callTool({ albumDir: 'music/', execute: true, setMetadata: records })
 
     expect(organizeAlbumFiles).toHaveBeenCalledWith({
       destDir: requireTestApp().destDir,
@@ -70,19 +65,14 @@ describe('web MCP organize inline setMetadata', () => {
       album: 'Album', artist: 'Artist', discTotal: 2, filename: 'track.flac', title: 'Title', trackNumber: 1,
     }]],
   ])('rejects %s before organization', async (_label, setMetadata) => {
-    const response = await callTool(42, { albumDir: 'music/', setMetadata })
+    const response = await callTool({ albumDir: 'music/', setMetadata })
 
     expect(getToolText(response)).toContain('Invalid arguments')
     expect(organizeAlbumFiles).not.toHaveBeenCalled()
   })
 
-  async function callTool(id: number, toolArguments: unknown) {
-    return postMcp(requireTestApp().baseUrl, {
-      id,
-      jsonrpc: '2.0',
-      method: 'tools/call',
-      params: { arguments: toolArguments, name: MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME },
-    })
+  function callTool(toolArguments: Record<string, unknown>) {
+    return callMcpTool(requireTestApp(), MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, toolArguments)
   }
 
   function requireTestApp(): WebMcpTestApp {

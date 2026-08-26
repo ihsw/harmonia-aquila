@@ -4,7 +4,7 @@ import { validateAlbumSourceDir } from '../../src/lib/albums/validate.js'
 import { UserInputError } from '../../src/lib/errors.js'
 import { MANAGE_ALBUMS_VALIDATE_TOOL_NAME } from '../../src/web/schemas/mcp/manage-albums.js'
 
-import { closeWebMcpTestApp, createWebMcpTestApp, getToolText, postMcp, type WebMcpTestApp } from './mcp-test-helpers.js'
+import { callMcpTool, closeWebMcpTestApp, createWebMcpTestApp, getToolText, listMcpTools, type WebMcpTestApp } from './mcp-test-helpers.js'
 
 vi.mock('../../src/lib/albums/validate.js', () => ({
   validateAlbumSourceDir: vi.fn(),
@@ -27,14 +27,14 @@ describe('web MCP manage-albums validate tool', () => {
     const currentTestApp = requireTestApp()
     vi.mocked(validateAlbumSourceDir).mockResolvedValue([])
 
-    await callTool(1, {
+    await callTool({
       artistFilenameStrategy: 'albumartist',
       dirName: 'music',
       ignoreNonAudioFiles: true,
       limit: 5,
       titleFilenameStrategy: 'subtitle',
     })
-    await callTool(2, { dirName: 'music' })
+    await callTool({ dirName: 'music' })
 
     expect(validateAlbumSourceDir).toHaveBeenNthCalledWith(1, {
       artistFilenameStrategy: 'albumartist',
@@ -49,7 +49,7 @@ describe('web MCP manage-albums validate tool', () => {
   })
 
   it('rejects source traversal before validation', async () => {
-    const sourceTraversal = await callTool(4, { dirName: '../outside' })
+    const sourceTraversal = await callTool({ dirName: '../outside' })
 
     expect(getToolText(sourceTraversal)).toContain('--source-dir')
     expect(validateAlbumSourceDir).not.toHaveBeenCalled()
@@ -61,48 +61,25 @@ describe('web MCP manage-albums validate tool', () => {
   ])('returns validation conflicts as tool error content: %s', async (message) => {
     vi.mocked(validateAlbumSourceDir).mockRejectedValue(new UserInputError(message))
 
-    const response = await callTool(7, { dirName: 'music' })
+    const response = await callTool({ dirName: 'music' })
 
     expect(getToolText(response)).toContain(message)
   })
 
   it('discovers source validation without a selector and with a read-only annotation', async () => {
-    const response = await postMcp(requireTestApp().baseUrl, {
-      id: 8,
-      jsonrpc: '2.0',
-      method: 'tools/list',
-      params: {},
-    })
-    const tools = (response.result as {
-      tools?: Array<{
-        annotations?: { readOnlyHint?: boolean }
-        inputSchema?: {
-          properties?: Record<string, { type?: string }>
-          required?: string[]
-        }
-        name?: string
-      }>
-    }).tools ?? []
+    const { tools } = await listMcpTools(requireTestApp())
     const validateTool = tools.find(tool => tool.name === MANAGE_ALBUMS_VALIDATE_TOOL_NAME)
 
     expect(validateTool).toMatchObject({
       annotations: { readOnlyHint: true },
       name: MANAGE_ALBUMS_VALIDATE_TOOL_NAME,
     })
-    expect(validateTool?.inputSchema?.properties).not.toHaveProperty(['use', 'Scratch', 'Dir'].join(''))
-    expect(validateTool?.inputSchema?.required ?? []).toContain('dirName')
+    expect(validateTool?.inputSchema.properties).not.toHaveProperty(['use', 'Scratch', 'Dir'].join(''))
+    expect(validateTool?.inputSchema.required ?? []).toContain('dirName')
   })
 
-  async function callTool(id: number, toolArguments: unknown) {
-    return postMcp(requireTestApp().baseUrl, {
-      id,
-      jsonrpc: '2.0',
-      method: 'tools/call',
-      params: {
-        arguments: toolArguments,
-        name: MANAGE_ALBUMS_VALIDATE_TOOL_NAME,
-      },
-    })
+  function callTool(toolArguments: Record<string, unknown>) {
+    return callMcpTool(requireTestApp(), MANAGE_ALBUMS_VALIDATE_TOOL_NAME, toolArguments)
   }
 
   function requireTestApp(): WebMcpTestApp {

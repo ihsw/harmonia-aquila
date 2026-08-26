@@ -14,25 +14,25 @@ const albumDirsSchema = z.array(albumDirSchema)
     return new Set(value).size === value.length
   }, 'albumDirs must contain unique entries')
 
-export const manageAlbumsListInputSchema = {
+export const manageAlbumsListInputSchema = z.object({
   prefix: z.string().optional(),
-}
+})
 
-export const manageAlbumsSummarizeSourceDirInputSchema = {
+export const manageAlbumsSummarizeSourceDirInputSchema = z.object({
   dirName: z.string().min(1, 'dirName is required'),
   ignoreNonAudioFiles: z.boolean().optional(),
   limit: z.number().int().nonnegative().optional(),
-}
+})
 
-export const manageAlbumsValidateInputSchema = {
+export const manageAlbumsValidateInputSchema = z.object({
   artistFilenameStrategy: z.string().optional(),
   dirName: z.string().min(1, 'dirName is required'),
   ignoreNonAudioFiles: z.boolean().optional(),
   limit: z.number().int().nonnegative().optional(),
   titleFilenameStrategy: z.string().optional(),
-}
+})
 
-export const manageAlbumsOrganizeFilesInputSchema = {
+export const manageAlbumsOrganizeFilesInputSchema = z.object({
   albumArtStrategy: z.string().optional(),
   albumArtistsStrategy: z.string().optional(),
   albumDir: albumDirSchema.optional(),
@@ -54,4 +54,4 @@ export const manageAlbumsOrganizeFilesInputSchema = {
   setMetadata: albumSetMetadataRecordsSchema.optional(),
   swapArtistAlbumartist: z.boolean().optional(),
   titleFilenameStrategy: z.string().optional(),
-}
+})

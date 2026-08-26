@@ -8,7 +8,7 @@ import {
   MANAGE_ALBUMS_SUMMARIZE_SOURCE_DIR_TOOL_NAME,
 } from '../../src/web/schemas/mcp/manage-albums.js'
 
-import { closeWebMcpTestApp, createWebMcpTestApp, getToolText, postMcp, type WebMcpTestApp } from './mcp-test-helpers.js'
+import { callMcpTool, closeWebMcpTestApp, createWebMcpTestApp, getToolText, listMcpTools, type WebMcpTestApp } from './mcp-test-helpers.js'
 
 vi.mock('../../src/lib/albums/organize-files.js', () => ({
   organizeAlbumFiles: vi.fn(),
@@ -40,12 +40,12 @@ describe('web MCP manage-albums summarize and organize tools', () => {
     vi.mocked(summarizeAlbumSourceDir).mockResolvedValue([{ ...summarizeRow } as never])
     vi.mocked(organizeAlbumFiles).mockResolvedValue([artRow])
 
-    const summarizeResponse = await callTool(1, MANAGE_ALBUMS_SUMMARIZE_SOURCE_DIR_TOOL_NAME, {
+    const summarizeResponse = await callTool(MANAGE_ALBUMS_SUMMARIZE_SOURCE_DIR_TOOL_NAME, {
       dirName: 'music',
       ignoreNonAudioFiles: true,
       limit: 2,
     })
-    const organizeResponse = await callTool(3, MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {
+    const organizeResponse = await callTool(MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {
       albumDir: 'music/',
       destinationStrategy: 'overwrite',
       discStrategy: 'infer',
@@ -73,29 +73,16 @@ describe('web MCP manage-albums summarize and organize tools', () => {
   })
 
   it('discovers merged metadata inputs and no standalone repair tool', async () => {
-    const response = await postMcp(requireTestApp().baseUrl, {
-      id: 30,
-      jsonrpc: '2.0',
-      method: 'tools/list',
-      params: {},
-    })
-    const tools = (response.result as {
-      tools?: Array<{ inputSchema?: { properties?: Record<string, { type?: string }> }, name?: string }>
-    }).tools ?? []
+    const { tools } = await listMcpTools(requireTestApp())
     const organizeTool = tools.find(tool => tool.name === MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME)
 
     const retiredToolName = ['manage', 'albums', 'fix', 'tags'].join('_')
     expect(tools.map(tool => tool.name)).not.toContain(retiredToolName)
-    expect(organizeTool?.inputSchema?.properties?.discStrategy).toMatchObject({ type: 'string' })
-    expect(organizeTool?.inputSchema?.properties?.setAlbumArtist).toMatchObject({ type: 'string' })
-    expect(organizeTool?.inputSchema?.properties).not.toHaveProperty(['use', 'Scratch', 'Dir'].join(''))
+    expect(organizeTool?.inputSchema.properties.discStrategy).toMatchObject({ type: 'string' })
+    expect(organizeTool?.inputSchema.properties.setAlbumArtist).toMatchObject({ type: 'string' })
+    expect(organizeTool?.inputSchema.properties).not.toHaveProperty(['use', 'Scratch', 'Dir'].join(''))
 
-    const retiredCall = await postMcp(requireTestApp().baseUrl, {
-      id: 31,
-      jsonrpc: '2.0',
-      method: 'tools/call',
-      params: { arguments: {}, name: retiredToolName },
-    })
+    const retiredCall = await callMcpTool(requireTestApp(), retiredToolName, {})
     expect(getToolText(retiredCall)).toContain('not found')
   })
 
@@ -103,7 +90,7 @@ describe('web MCP manage-albums summarize and organize tools', () => {
     const currentTestApp = requireTestApp()
     vi.mocked(organizeAlbumFiles).mockResolvedValue([])
 
-    await callTool(4, MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, { albumDir: 'music/' })
+    await callTool(MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, { albumDir: 'music/' })
 
     expect(organizeAlbumFiles).toHaveBeenCalledWith({
       destDir: currentTestApp.destDir,
@@ -123,7 +110,7 @@ describe('web MCP manage-albums summarize and organize tools', () => {
     } as const
     vi.mocked(organizeAlbumFiles).mockResolvedValue([row])
 
-    const response = await callTool(13, MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {
+    const response = await callTool(MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {
       albumArtStrategy: 'last',
       albumDirs: ['disc-1/', 'disc-2/'],
       discStrategy: 'concatenate',
@@ -146,7 +133,7 @@ describe('web MCP manage-albums summarize and organize tools', () => {
       { album: 'Album', artist: 'Artist', filename: 'two.flac', title: 'Two', trackNumber: 1 },
     ]
 
-    await callTool(15, MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {
+    await callTool(MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {
       albumDirs: ['disc-1/', 'disc-2/'],
       discStrategy: 'concatenate',
       setMetadata,
@@ -168,7 +155,7 @@ describe('web MCP manage-albums summarize and organize tools', () => {
       { album: 'Album', artist: 'Artist', filename: 'track.flac', sourceIndex: 2, title: 'Two', trackNumber: 1 },
     ]
 
-    await callTool(16, MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {
+    await callTool(MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {
       albumDirs: ['disc-1/', 'disc-2/'],
       discStrategy: 'concatenate',
       setMetadata,
@@ -180,7 +167,7 @@ describe('web MCP manage-albums summarize and organize tools', () => {
     }))
     vi.mocked(organizeAlbumFiles).mockClear()
 
-    const malformed = await callTool(17, MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {
+    const malformed = await callTool(MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {
       albumDirs: ['disc-1/', 'disc-2/'],
       discStrategy: 'concatenate',
       setMetadata: [{ ...setMetadata[0], sourceIndex: 0 }],
@@ -191,13 +178,13 @@ describe('web MCP manage-albums summarize and organize tools', () => {
   })
 
   it('rejects traversal and malformed input before domain operations', async () => {
-    const summarizeTraversal = await callTool(6, MANAGE_ALBUMS_SUMMARIZE_SOURCE_DIR_TOOL_NAME, { dirName: '..' })
-    const organizeMissing = await callTool(8, MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {})
-    const organizeMalformed = await callTool(9, MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, { albumDir: 'music' })
-    const organizeTraversal = await callTool(10, MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {
+    const summarizeTraversal = await callTool(MANAGE_ALBUMS_SUMMARIZE_SOURCE_DIR_TOOL_NAME, { dirName: '..' })
+    const organizeMissing = await callTool(MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {})
+    const organizeMalformed = await callTool(MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, { albumDir: 'music' })
+    const organizeTraversal = await callTool(MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {
       albumDir: '../outside/',
     })
-    const duplicateAlbumDirs = await callTool(14, MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {
+    const duplicateAlbumDirs = await callTool(MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, {
       albumDirs: ['music/', 'music/'],
     })
 
@@ -217,18 +204,13 @@ describe('web MCP manage-albums summarize and organize tools', () => {
   ])('returns organization conflicts as tool error content: %s', async (message) => {
     vi.mocked(organizeAlbumFiles).mockRejectedValue(new UserInputError(message))
 
-    const organizeResponse = await callTool(12, MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, { albumDir: 'music/' })
+    const organizeResponse = await callTool(MANAGE_ALBUMS_ORGANIZE_FILES_TOOL_NAME, { albumDir: 'music/' })
 
     expect(getToolText(organizeResponse)).toContain(message)
   })
 
-  async function callTool(id: number, name: string, toolArguments: unknown) {
-    return postMcp(requireTestApp().baseUrl, {
-      id,
-      jsonrpc: '2.0',
-      method: 'tools/call',
-      params: { arguments: toolArguments, name },
-    })
+  function callTool(name: string, toolArguments: Record<string, unknown>) {
+    return callMcpTool(requireTestApp(), name, toolArguments)
   }
 
   function requireTestApp(): WebMcpTestApp {

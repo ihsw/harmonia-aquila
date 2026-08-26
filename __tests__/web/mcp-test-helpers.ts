@@ -1,3 +1,10 @@
+// eslint-disable-next-line import/no-extraneous-dependencies -- the official MCP client is intentionally test-only
+import {
+  type CallToolResult,
+  Client,
+  type ListToolsResult,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client'
 import type { INestApplication } from '@nestjs/common'
 import { realpath } from 'node:fs/promises'
 import type { Server } from 'node:http'
@@ -19,6 +26,8 @@ import {
 } from '../../src/web/schemas/mcp/manage-audiobooks.js'
 import { createTempDir, removeTempDir } from '../test-helpers.js'
 
+export const MCP_PROTOCOL_VERSION = '2026-07-28'
+
 export const EXPECTED_MCP_TOOL_NAMES = [
   MANAGE_ALBUMS_LIST_TOOL_NAME,
   MANAGE_ALBUMS_SUMMARIZE_SOURCE_DIR_TOOL_NAME,
@@ -32,31 +41,19 @@ export const EXPECTED_MCP_TOOL_NAMES = [
   MANAGE_AUDIOBOOKS_SET_METADATA_TOOL_NAME,
 ] as const
 
-const MCP_PROTOCOL_VERSION = '2025-11-25'
-
-export interface JsonRpcRequest {
-  id?: number
-  jsonrpc: '2.0'
-  method: string
-  params?: unknown
-}
-
-export interface JsonRpcResponse {
-  id?: number
-  result?: unknown
+export interface RawMcpResponse {
+  body: unknown
+  headers: Headers
+  status: number
+  text: string
 }
 
 export interface WebMcpTestApp {
   app: INestApplication
   baseUrl: string
+  client: Client
   destDir: string
   sourceDir: string
-}
-
-export const mcpRequestHeaders = {
-  'Accept': 'application/json, text/event-stream',
-  'Content-Type': 'application/json',
-  'MCP-Protocol-Version': MCP_PROTOCOL_VERSION,
 }
 
 export async function createWebMcpTestApp(): Promise<WebMcpTestApp> {
@@ -64,13 +61,24 @@ export async function createWebMcpTestApp(): Promise<WebMcpTestApp> {
   const sourceDir = await realpath(await createTempDir('web-mcp-source-'))
   const app = await createWebApp({ destDir, sourceDir })
   await app.listen(0, '127.0.0.1')
+  const baseUrl = getBaseUrl(app.getHttpServer() as Server)
+  const client = new Client(
+    { name: 'harmonia-aquila-vitest', version: '1.0.0' },
+    { versionNegotiation: { mode: { pin: MCP_PROTOCOL_VERSION } } },
+  )
+  const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`))
 
-  return {
-    app,
-    baseUrl: getBaseUrl(app.getHttpServer() as Server),
-    destDir,
-    sourceDir,
+  try {
+    await client.connect(transport)
   }
+  catch (error) {
+    await app.close()
+    await removeTempDir(destDir)
+    await removeTempDir(sourceDir)
+    throw error
+  }
+
+  return { app, baseUrl, client, destDir, sourceDir }
 }
 
 export async function closeWebMcpTestApp(testApp: WebMcpTestApp | undefined): Promise<void> {
@@ -78,35 +86,60 @@ export async function closeWebMcpTestApp(testApp: WebMcpTestApp | undefined): Pr
     return
   }
 
-  await testApp.app.close()
-  await removeTempDir(testApp.destDir)
-  await removeTempDir(testApp.sourceDir)
+  try {
+    await testApp.client.close()
+  }
+  finally {
+    await testApp.app.close()
+    await removeTempDir(testApp.destDir)
+    await removeTempDir(testApp.sourceDir)
+  }
 }
 
-export async function postMcp(baseUrl: string, request: JsonRpcRequest): Promise<JsonRpcResponse> {
+export async function callMcpTool(
+  testApp: WebMcpTestApp,
+  name: string,
+  toolArguments: Record<string, unknown>,
+): Promise<CallToolResult> {
+  return testApp.client.callTool({ arguments: toolArguments, name })
+}
+
+export async function listMcpTools(testApp: WebMcpTestApp): Promise<ListToolsResult> {
+  return testApp.client.listTools()
+}
+
+export async function postRawMcp(
+  baseUrl: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+): Promise<RawMcpResponse> {
   const response = await fetch(`${baseUrl}/mcp`, {
-    body: JSON.stringify(request),
-    headers: mcpRequestHeaders,
+    body: JSON.stringify(body),
+    headers: {
+      'Accept': 'application/json, text/event-stream',
+      'Content-Type': 'application/json',
+      ...headers,
+    },
     method: 'POST',
   })
+  const text = await response.text()
 
-  const responseText = await response.text()
-  if (response.status !== 200) {
-    throw new Error(`Expected MCP response status 200, got ${response.status.toString()}: ${responseText}`)
+  return {
+    body: parseResponseBody(text),
+    headers: response.headers,
+    status: response.status,
+    text,
   }
-
-  return JSON.parse(responseText) as JsonRpcResponse
 }
 
-export function getToolText(response: JsonRpcResponse): string {
-  const result = response.result as { content?: Array<{ text?: string }> } | undefined
-  const text = result?.content?.[0]?.text
+export function getToolText(response: CallToolResult): string {
+  const textContent = response.content.find(content => content.type === 'text')
 
-  if (text === undefined) {
+  if (textContent?.type !== 'text') {
     throw new Error('Expected MCP tool response text content')
   }
 
-  return text
+  return textContent.text
 }
 
 function getBaseUrl(server: Server): string {
@@ -117,4 +150,13 @@ function getBaseUrl(server: Server): string {
   }
 
   return `http://127.0.0.1:${address.port.toString()}`
+}
+
+function parseResponseBody(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown
+  }
+  catch {
+    return text
+  }
 }
