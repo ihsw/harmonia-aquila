@@ -1,231 +1,207 @@
 ---
 name: mcp-typescript-developer
-description: Design, implement, refactor, and test TypeScript Model Context Protocol servers, transports, registries, and tools. Use for MCP SDK dependency setup, Zod input schemas, typed tool callbacks and context injection, Streamable HTTP or stdio lifecycle work, tool discovery and annotations, JSON-RPC error/output contracts, protocol-level Vitest tests, or MCP client collections.
+description: Design, implement, migrate, and test TypeScript MCP servers and tools across current and legacy protocol eras. Use for SDK selection, tool contracts, HTTP or stdio lifecycle, security, structured results, error semantics, discovery, and protocol-level tests.
 ---
 
 # MCP TypeScript Developer
 
 Build MCP boundaries as thin, typed adapters around independently testable
-domain operations. Preserve protocol contracts, transport lifecycle, security,
-and write-safety metadata while following the host repository's TypeScript
-conventions.
+domain operations. Select the SDK line and protocol era before choosing APIs:
+the v1 and v2 TypeScript SDKs have materially different packages, schemas,
+HTTP lifecycles, and test handshakes.
 
-## 1. Start with an audit
+## 1. Select the SDK and protocol era first
+
+Inspect `package.json`, the lockfile, actual imports, installed package types,
+protocol documentation, and client compatibility requirements. Do not infer the
+era from a nearby example or code from memory.
+
+| Situation | Default decision | Required reference |
+| --- | --- | --- |
+| Greenfield server without legacy-client requirements | Use the current stable SDK and protocol; currently SDK v2 and protocol `2026-07-28` | Read [references/sdk-v2-greenfield.md](references/sdk-v2-greenfield.md) |
+| Existing `@modelcontextprotocol/sdk` v1 server or a 2025-era contract | Preserve the established contract unless migration is requested | Read [references/sdk-v1-legacy.md](references/sdk-v1-legacy.md) |
+| Explicit modern-plus-legacy support or migration | Define an era matrix before implementation | Read [references/dual-era-compatibility.md](references/dual-era-compatibility.md) and the applicable SDK reference |
+
+Confirm these defaults against the installed SDK and official documentation at
+task time. Never introduce a protocol or SDK migration as incidental cleanup.
+
+## 2. Audit the complete boundary
 
 Before changing code:
 
-1. Inspect `package.json`, the lockfile, TypeScript configs, lint config, and
-   test config.
-2. Inspect the installed `@modelcontextprotocol/sdk` exports and nearby working
-   server/tool code. SDK APIs and protocol revisions evolve; do not code from
-   memory when local types are authoritative.
-3. Trace the full boundary: host endpoint or process entrypoint → transport →
-   server lifecycle → registry → schema → handler → domain operation → result
-   or error.
-4. Find discovery, invocation, invalid-input, lifecycle, and live-client tests.
-5. Record existing tool names, ordering, annotations, response shape, protocol
-   version, headers, and default behavior before editing.
-6. Preserve unrelated worktree changes and avoid dependency/config churn unless
-   the task requires it.
+1. Trace endpoint or process entrypoint → transport → server factory and
+   lifecycle → registry → schema → handler → domain operation → result/error.
+2. Record tool names, deterministic order, descriptions, annotations, input and
+   output schemas, result shape, protocol versions, headers, and write defaults.
+3. Inspect TypeScript, build, lint, test, dependency-injection, routing, client,
+   and deployment configuration.
+4. Find discovery, invocation, invalid-input, error, authorization, lifecycle,
+   and built-artifact tests.
+5. Identify configuration that is implicit or duplicated: Node engine, server
+   identity/version, supported protocol eras, bind address, authentication,
+   body limits, timeouts, concurrency, response mode, and shutdown.
+6. Preserve unrelated worktree changes and avoid dependency churn beyond the
+   requested work.
 
-## 2. Use the minimum dependency set
+Local types are authoritative for maintenance work. Official stable SDK and
+protocol documentation are authoritative when selecting a greenfield design.
 
-| Concern | Preferred dependency |
-| --- | --- |
-| MCP server, transports, and protocol types | `@modelcontextprotocol/sdk` |
-| Tool input validation and inference | `zod` |
-| TypeScript runtime types and build | `typescript`, `@types/node` |
-| Unit and protocol integration tests | `vitest` |
-| HTTP framework or dependency injection | Reuse the host application |
+## 3. Keep four boundaries distinct
 
-- Install the MCP SDK and a Zod version compatible with that installed SDK.
-- Use SDK-provided transports rather than implementing JSON-RPC framing.
-- Do not add an HTTP framework solely for MCP when the application already has
-  one.
-- Keep runtime dependencies in `dependencies` and compiler/test/lint packages
-  in `devDependencies`.
-- Use the repository package manager and lockfile. Do not use `npx`.
-
-## 3. Configure TypeScript for the transport
-
-- Use ESM and NodeNext conventions when the repository does: set
-  `"type": "module"`, use `"module": "nodenext"`, and retain explicit `.js`
-  suffixes in relative TypeScript imports.
-- Keep strict checking, `isolatedModules`, `noUncheckedIndexedAccess`, and
-  `exactOptionalPropertyTypes`.
-- Keep production emission separate from editor/test checking. Include tests
-  in the non-emitting config and only runtime source in the build config.
-- Include MCP source and tests in the existing ESLint and Vitest scopes.
-- Add only the scripts the transport needs, such as a build command and a
-  server entrypoint. Do not duplicate existing scripts.
-- Treat host registration files—dependency-injection modules, controllers,
-  routers, executable entrypoints, and environment configuration—as directly
-  related config. Update them only when server wiring changes.
-
-## 4. Separate transport, registry, tools, and domain logic
-
-Use four layers:
-
-1. **Transport host** owns HTTP/stdio integration, origin or authorization
-   checks, sessions, connection lifecycle, and shutdown.
-2. **Server composition** creates `McpServer`, declares server identity and
-   capabilities, and registers a deterministic tool list.
-3. **Tool adapters** validate native MCP inputs, resolve server-controlled
-   resources, invoke one domain operation, and encode a protocol result.
+1. **Transport host** owns HTTP/stdio integration, Host and Origin checks,
+   authentication, authorization, request limits, lifecycle, and shutdown.
+2. **Server composition** creates the server identity/capabilities and registers
+   tools in deterministic order. Keep shared pools outside per-request factories.
+3. **Tool adapters** validate MCP-native inputs, resolve server-controlled
+   resources, invoke one domain operation, and encode the MCP result.
 4. **Domain operations** contain business logic and know nothing about MCP,
-   JSON-RPC, transports, or console output.
+   JSON-RPC, transport framing, or console output.
 
-Prefer one schema module and one adapter module per coherent tool group. Export
-tool-name constants so registry code, tests, and clients do not repeat strings.
-Use a typed definition helper when the registry needs a common erased type but
-each callback still needs schema-derived input inference.
+Export stable tool-name constants. Use a small dependency context rather than
+importing mutable application singletons into callbacks. Preserve per-tool
+schema inference until the registry boundary; erase types only where a
+heterogeneous deterministic registry requires it.
 
-Inject server-owned dependencies through a small context object:
-
-```ts
-interface ToolContext {
-  service: DomainService
-}
-
-function defineTool<InputSchema extends ZodRawShapeCompat>(
-  tool: ToolDefinition<InputSchema>,
-): ToolRegistration {
-  return tool
-}
-```
-
-Do not import mutable application singletons directly into each tool.
-
-## 5. Choose and manage the transport deliberately
-
-### Streamable HTTP
-
-- Let the SDK transport handle MCP framing and request bodies.
-- Decide whether the endpoint is stateless per request or sessionful. Match
-  server and transport lifetime to that decision.
-- Close every created server/transport in `finally`.
-- Define supported HTTP methods explicitly and return deliberate statuses for
-  unsupported methods.
-- Validate browser origins and add authentication/authorization when the
-  exposure boundary requires it.
-- Keep request bodies, credentials, and client filesystem paths out of logs.
-
-### stdio
-
-- Create one server and one stdio transport for the process lifetime.
-- Reserve stdout exclusively for protocol messages; write diagnostics to
-  stderr.
-- Handle shutdown without emitting non-protocol output or abandoning active
-  operations.
-
-Do not mix transports in one entrypoint unless the lifecycle and logging rules
-are explicit and independently tested.
-
-## 6. Define tools as stable public contracts
+## 4. Treat tools as public contracts
 
 For every tool:
 
-- Use a stable, descriptive name and a concise title/description.
-- Define input with native Zod types: booleans as booleans, numbers as numbers,
-  and arrays as arrays. Do not expose CLI string encodings through MCP.
-- Make required versus optional fields intentional. Reject malformed input
-  before side effects or domain invocation.
-- Keep transport-only selectors in the adapter; do not leak them into domain
-  options.
-- Resolve paths, IDs, tenant scope, or other server-controlled resources
-  before calling the domain operation. Never accept arbitrary roots merely for
-  convenience.
-- Convert values only where the existing domain API requires it.
-- Return `CallToolResult`-compatible content. Preserve the repository's
-  established JSON/text or structured-content shape.
-- Mark read-only tools with `readOnlyHint: true`. Mark write-capable tools
-  accurately and preserve dry-run defaults where available.
-- Never turn a domain failure into success-shaped output. Let expected errors
-  use the established MCP tool-error path and unexpected errors remain
-  failures.
+- Use a stable, valid name and a concise title and description.
+- Use native schema types, not CLI string encodings. Constrain closed sets,
+  lengths, counts, numeric bounds, and mutually dependent fields.
+- Describe each non-obvious property. Property descriptions are model-facing
+  documentation, not decoration.
+- Make optionality and defaults explicit. Reject malformed input before side
+  effects or domain invocation.
+- Resolve paths, IDs, tenant scope, credentials, and other server-controlled
+  resources before invoking the domain. Do not accept arbitrary roots merely
+  for convenience.
+- Prefer `outputSchema` plus `structuredContent` for new tools, with concise
+  text content as a compatibility and human-readable fallback. Preserve an
+  established text-only contract only when compatibility requires it.
+- Define all applicable annotations: `readOnlyHint`, `destructiveHint`,
+  `idempotentHint`, and `openWorldHint`. They are advisory metadata, never
+  authorization controls.
+- Describe the maximum capability across valid inputs. A tool that defaults to
+  dry-run but can write when `execute: true` is not read-only.
 
-## 7. Common task playbooks
+If legacy clients are supported, test how output schemas and non-object
+structured values are projected for that era rather than assuming identical
+wire shapes.
 
-### Add a tool
+## 5. Make error channels explicit
 
-1. Add the name constant and Zod schema.
-2. Add a typed thin adapter with accurate annotations.
+Distinguish tool execution errors from request/transport protocol errors.
+
+- Return an actionable `isError: true` tool result for expected, recoverable
+  domain failures.
+- High-level SDK tool registration catches most callback throws and converts
+  them to `isError: true`, commonly using the thrown message. Therefore catch
+  unexpected exceptions at an appropriate boundary, log full diagnostics with
+  a correlation ID, and return a sanitized model-facing message.
+- Do not throw a protocol-error class from a high-level tool callback expecting
+  a JSON-RPC error response; verify the installed SDK's documented exception
+  behavior.
+- Never return success-shaped content for a failed operation. Never expose
+  stack traces, secrets, internal paths, SQL, or upstream credentials.
+- Test the exact channel: `isError`, structured/text content, HTTP status, or
+  JSON-RPC error code. A tool error may still be an HTTP 200 response.
+
+## 6. Secure and bound the transport
+
+For network transports, make these decisions explicit:
+
+- Validate both Host and Origin as appropriate, authenticate the caller, and
+  authorize every call. The MCP handler is not assumed to provide these checks.
+- Bind to loopback by default. Fail closed or require explicit secure
+  configuration before accepting a remote bind.
+- Enforce request size/depth, rate, concurrency, and execution-time limits.
+  Propagate cancellation/abort signals into long-running domain work.
+- Redact request bodies, tokens, cookies, client paths, and sensitive results
+  from logs. Do not place secrets or personal data in MCP routing headers.
+- Keep protocol header and body metadata consistent and test mismatches.
+- Treat path normalization and symlink checks as confinement controls, not a
+  security sandbox. On hostile mutable filesystems, avoid time-of-check/
+  time-of-use gaps by validating at the actual I/O boundary.
+- Sanitize results so server filesystem paths and infrastructure identifiers do
+  not leak unintentionally.
+
+For stdio, reserve stdout exclusively for protocol frames, send diagnostics to
+stderr, create one server/transport for the process lifetime, and shut down
+without abandoning active operations.
+
+## 7. Common change playbooks
+
+### Add or change a tool
+
+1. Define the name and schema contract first.
+2. Add a typed thin adapter with complete annotations and sanitized errors.
 3. Register it in the intended deterministic position.
-4. Update expected discovery names and metadata assertions.
-5. Add protocol-level `tools/call` success and invalid-input tests.
-6. Add domain-error and side-effect-safety tests.
-7. Add a live client request and public documentation when the tool is exposed.
-
-### Change a tool input
-
-1. Change the schema first and inspect inferred callback types.
-2. Update adapter mapping without widening the domain API unnecessarily.
-3. Assert discovery JSON Schema, including type and requiredness.
-4. Test omitted/default, explicit valid, invalid-type, and boundary values.
-5. Update client examples and compatibility notes.
-
-### Add a tool dependency
-
-1. Add the narrow dependency to the shared tool context.
-2. Construct it at the server composition or host dependency-injection layer.
-3. Pass it through registries; do not instantiate it in handlers.
-4. Supply a real or controlled test instance and assert exact adapter calls.
-
-### Change transport or server lifecycle
-
-1. Write lifecycle tests before changing construction.
-2. Preserve initialization, capability discovery, and invocation behavior.
-3. Test connection closure, unsupported methods, malformed requests, and
-   exposure security.
-4. Run a real client against the built server.
+4. Update discovery metadata and schema assertions.
+5. Test success, invalid input, expected domain errors, unexpected-error
+   redaction, output validation, and no-side-effect failure paths.
+6. Update public client examples and documentation when exposed.
 
 ### Add write capability
 
-1. Keep dry-run behavior as the default when the domain supports it.
+1. Preserve dry-run as the default when the domain supports it.
 2. Require an explicit execute signal for destructive work.
-3. Set annotations honestly and test both dry-run and execute routing.
-4. Assert path confinement, destination collisions, and no-write-on-error
-   behavior before testing successful writes.
+3. Set static annotations for the tool's worst-case valid invocation.
+4. Assert authorization, confinement, collision handling, idempotence claims,
+   and no-write-on-error behavior before successful writes.
 
-## 8. Test at protocol and domain boundaries
+### Change transport or protocol support
 
-- Unit-test domain operations separately from MCP.
-- For tool tests, start the real MCP host/transport and mock only the domain
-  boundary. Send actual `initialize`, `tools/list`, and `tools/call` JSON-RPC
-  requests.
-- Assert tool name/order, schema property types, required fields, title,
-  description when contractual, and safety annotations.
-- Assert exact domain calls so transport-only inputs cannot leak through.
-- Assert invalid schema input and resource-confinement failures occur before
-  domain invocation.
-- Use temporary roots and close applications/transports in `afterEach`.
-- Test write-capable tools for dry-run defaults and no side effects on errors.
-- Add a live collection or client smoke test for transport headers, protocol
-  version negotiation, and built-artifact behavior.
+1. Define the supported-era and HTTP-method matrix first.
+2. Write lifecycle, negotiation, header, authentication, and cancellation tests.
+3. Change construction and routing without silently changing tool contracts.
+4. Exercise a real SDK client against the handler or built process.
+
+## 8. Test semantics and wire behavior separately
+
+- Unit-test domain operations independently of MCP.
+- For semantic tool tests, use the official SDK `Client` against the real MCP
+  handler or process and mock only the domain boundary. Let the client perform
+  the correct era negotiation.
+- Use raw HTTP/JSON-RPC tests for malformed input, required headers, method and
+  status behavior, Host/Origin/auth checks, protocol mismatches, and exact wire
+  error codes.
+- Do not prescribe `initialize` unconditionally: modern and legacy protocols
+  have different startup flows.
+- Assert deterministic discovery, model-facing descriptions, schema details,
+  all safety annotations, `structuredContent`, and `isError`.
+- Assert exact domain calls and that invalid input or confinement failure occurs
+  before domain invocation.
+- Test request limits, cancellation, timeout, error redaction, and shutdown for
+  long-running or externally exposed tools.
+- Test the built stdio process when stdio is shipped. For HTTP, an in-process
+  fetch adapter is acceptable when it exercises the real handler.
+- Close clients, handlers, applications, transports, and temporary resources in
+  all success and failure paths.
 
 ## 9. Verify in risk order
 
-1. After each modified TypeScript file, run the repository's targeted lint
-   command for that file and fix all findings.
-2. Run focused tool and server tests.
-3. Run the TypeScript build.
-4. Run final whole-project lint and the complete test suite.
-5. Run the live MCP client/collection against the built server.
-6. Stop captured processes, remove only known temporary resources, and inspect
-   the final diff for schema, registry, docs, and dependency-lock consistency.
+1. Run targeted formatting/linting and type checks for changed files.
+2. Run focused schema, tool, server, and security tests.
+3. Run the production build.
+4. Run whole-project lint and tests when proportionate to the change.
+5. Run a live client or built-artifact smoke test for affected transports.
+6. Inspect the final diff for dependency, lockfile, schema, registry, docs,
+   protocol-version, and deployment-config consistency.
 
 ## 10. Avoid these failures
 
-- Do not spawn the CLI from an MCP handler.
-- Do not duplicate business logic in tool callbacks.
-- Do not use untyped request bodies or `any` to bypass SDK generics.
-- Do not expose arbitrary filesystem roots, service credentials, or host
-  configuration as tool inputs.
-- Do not use truthiness for boolean selectors; compare with exact `true` when
-  only true opts into alternate behavior.
-- Do not forget registry/discovery expectations when adding a tool.
-- Do not leave server or transport instances open after request/test failure.
-- Do not log to stdout in a stdio server.
-- Do not rely only on direct callback tests; exercise the protocol transport.
-- Do not upgrade the SDK, Zod, host framework, or protocol version as an
-  incidental part of an unrelated tool change.
+- Do not copy v1 imports, raw-shape compatibility helpers, or 2025 handshakes
+  into a v2 greenfield server.
+- Do not reuse a stateless HTTP transport across requests or create new
+  transports for requests belonging to one sessionful legacy session.
+- Do not spawn the CLI or duplicate domain logic inside a tool callback.
+- Do not use `any` or double casts to hide SDK incompatibilities.
+- Do not assume annotations enforce safety or dry-run defaults make a tool
+  read-only.
+- Do not assume callback throws become JSON-RPC errors.
+- Do not force JSON-only responses when mid-call progress or notifications are
+  required.
+- Do not rely only on direct callback tests.
+- Do not leave protocol identity, supported versions, or remote exposure
+  behavior as duplicated unexplained constants.
