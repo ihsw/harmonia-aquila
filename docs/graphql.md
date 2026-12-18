@@ -132,6 +132,33 @@ infers. A repeated or decreased track number starts the next disc. Review the
 dry-run values before passing `execute: true`. Multi-disc organization prefixes
 each filename with its disc number while preserving the flat unique-track path.
 
+Release fields — `label`, `catalogNumber`, `barcode`, `comment` — can be set
+album-wide with `setLabel`, `setCatalogNumber`, `setBarcode`, and `setComment`,
+removed with `clearFields: [String!]`, or set per track with the same four
+optional `String` keys on `AlbumSetMetadataRecordInput`. A record value beats
+the album-wide setter and `clearFields` for that track. Unknown `clearFields`
+names, a field both cleared and set album-wide, blank setters, and empty or
+blank record strings return `BAD_USER_INPUT` before any file is read.
+`AlbumMetadataChangesRow` reports touched fields as `label`/`newLabel`,
+`catalogNumber`/`newCatalogNumber`, `barcode`/`newBarcode`, and
+`comment`/`newComment`, using `""` for an absent source value or a clear.
+`AlbumSummaryRow` exposes `barcode`, `catalogNumber`, and `comment` alongside
+`label`. See [album organization](./album-organization.md#release-fields) for
+the tags written per container.
+
+```graphql
+mutation {
+  albumOrganizeFiles(input: {
+    setLabel: "La-La Land Records"
+    setCatalogNumber: "LLLCD 1670"
+    clearFields: ["comment"]
+  }) {
+    filename
+    tagChanges { label newLabel catalogNumber newCatalogNumber comment newComment }
+  }
+}
+```
+
 `albumOrganizeFiles` accepts one normalized album directory per request. More
 than one album returns `BAD_USER_INPUT` with a message beginning
 `Multiple albums found:`. The operation also rejects one album directory

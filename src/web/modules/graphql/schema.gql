@@ -10,13 +10,21 @@ type AlbumMetadataChangesRow {
   album: String!
   albumartists: [String!]
   artist: String!
+  barcode: String
+  catalogNumber: String
+  comment: String
   discNumber: Int
   discTotal: Int
+  label: String
   newAlbum: String
   newAlbumartists: [String!]
   newArtists: [String!]
+  newBarcode: String
+  newCatalogNumber: String
+  newComment: String
   newDiscNumber: Int
   newDiscTotal: Int
+  newLabel: String
   newProducers: [String!]
   newTitle: String
   newTrackNumber: Int
@@ -34,6 +42,7 @@ input AlbumOrganizeFilesInput {
   albumStrategy: String
   allowMultipleAlbums: Boolean
   artistFilenameStrategy: String
+  clearFields: [String!]
   destinationStrategy: String
   discStrategy: String
   execute: Boolean
@@ -45,6 +54,10 @@ input AlbumOrganizeFilesInput {
   setAlbum: String
   setAlbumArtist: String
   setArtist: String
+  setBarcode: String
+  setCatalogNumber: String
+  setComment: String
+  setLabel: String
   setMetadata: [AlbumSetMetadataRecordInput!]
   swapArtistAlbumartist: Boolean
   titleFilenameStrategy: String
@@ -70,9 +83,13 @@ type AlbumOrganizeFilesRow {
 input AlbumSetMetadataRecordInput {
   album: String!
   artist: String!
+  barcode: String
+  catalogNumber: String
+  comment: String
   discNumber: Int
   discTotal: Int
   filename: String!
+  label: String
   sourceIndex: Int
   title: String!
   trackNumber: Int!
@@ -89,8 +106,11 @@ type AlbumSummaryRow {
   album: String!
   albumartist: String!
   artist: String!
+  barcode: String!
   bitDepth: String!
   bitrate: String!
+  catalogNumber: String!
+  comment: String!
   discNumber: String!
   discTotal: String!
   duration: String!

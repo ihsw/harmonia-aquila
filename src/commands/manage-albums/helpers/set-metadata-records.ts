@@ -1,9 +1,13 @@
 import { basename, extname, resolve } from 'node:path'
 
+import type { ReleaseValues } from '../../../lib/albums/release-fields.js'
+
 import { createSetMetadataError } from './set-metadata-file-parsers.js'
+import { releaseValuesFromRawRecord } from './set-metadata-release-fields.js'
 import { getSupportedAudioExtensions, isSupportedAudioExtension } from './utils.js'
 
-export interface SetMetadataRecord {
+/** Release-field keys (`barcode`, `catalogNumber`, `comment`, `label`) come from `ReleaseValues`. */
+export interface SetMetadataRecord extends ReleaseValues {
   album: string
   artist: string
   discNumber?: number
@@ -111,6 +115,7 @@ function buildRecord(rawValue: unknown, context: string): SetMetadataRecord {
     ? undefined
     : yearValue(rawRecord.year, context)
   return {
+    ...releaseValuesFromRawRecord(rawRecord, context),
     album: values.album,
     artist: values.artist,
     ...(discNumber === undefined ? {} : { discNumber }),

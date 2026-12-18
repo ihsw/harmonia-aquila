@@ -87,4 +87,26 @@ describe('summarizeAlbumSourceDir', () => {
     expect(rows.find(row => row.filename === 'track01.flac')?.bitDepth).toBe('16-bit')
     expect(rows.find(row => row.filename === 'track02.mp3')?.bitDepth).toBe('')
   })
+
+  it('reports release fields and defaults them to empty strings', async () => {
+    await createTempFile(tempDir, 'track01.flac')
+    await createTempFile(tempDir, 'track02.flac')
+    vi.mocked(parseFile).mockImplementation(filePath => Promise.resolve(filePath.endsWith('track01.flac')
+      ? makeAudioMetadata({
+          barcode: '826924167021',
+          catalognumber: ['LLLCD 1670'],
+          comment: [{ descriptor: 'iTunNORM', text: ' 0001' }, { descriptor: '', text: 'Note' }],
+          label: ['La-La Land Records'],
+        })
+      : makeAudioMetadata({})))
+
+    const rows = await summarizeAlbumSourceDir({ dirName: tempDir })
+
+    expect(rows.find(row => row.filename === 'track01.flac')).toMatchObject({
+      barcode: '826924167021', catalogNumber: 'LLLCD 1670', comment: 'Note', label: 'La-La Land Records',
+    })
+    expect(rows.find(row => row.filename === 'track02.flac')).toMatchObject({
+      barcode: '', catalogNumber: '', comment: '', label: '',
+    })
+  })
 })

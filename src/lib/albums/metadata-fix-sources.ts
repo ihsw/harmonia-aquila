@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import pLimit from 'p-limit'
 
 import type { ParsedAlbumSource } from './metadata-fix-types.js'
+import { readReleaseValues } from './release-tag-values.js'
 
 function metadataValues(values: string[] | undefined, value: string | undefined): string[] {
   return values ?? (value === undefined || value === '' ? [] : [value])
@@ -19,12 +20,16 @@ export async function parseAlbumSources(
 
     try {
       const metadata = await parseFile(sourcePath)
+      const release = readReleaseValues(metadata.common)
 
       return {
         album: metadata.common.album ?? '',
         albumArtists: metadataValues(metadata.common.albumartists, metadata.common.albumartist),
         artist: metadata.common.artist ?? '',
         artists: metadataValues(metadata.common.artists, metadata.common.artist),
+        barcode: release.barcode,
+        catalogNumber: release.catalogNumber,
+        comment: release.comment,
         discNumber: metadata.common.disk.no,
         discTotal: metadata.common.disk.of,
         filename,

@@ -26,6 +26,9 @@ export interface CommonTagsOverrides {
   albumartists?: string[]
   artist?: string
   artists?: string[]
+  barcode?: string
+  catalognumber?: string[]
+  comment?: ICommonTagsResult['comment']
   composer?: string[]
   disk?: { no: number | null, of: number | null }
   grouping?: string

@@ -71,6 +71,10 @@ Omit `execute` for review, then repeat the identical API input with
 | `discTotal` | positive integer | Optional; at least `discNumber` |
 | `sourceIndex` | positive integer | Optional; concatenate mode only. 1-based `--source-dirs` position |
 | `year` | integer 1000–9999 | Optional; set-only. Omit to leave the source year untouched |
+| `label` | string | Optional release field; overrides `setLabel`/`clearFields` for this track |
+| `catalogNumber` | string | Optional release field; overrides `setCatalogNumber`/`clearFields` |
+| `barcode` | string | Optional release field; keep it a string so leading zeros survive |
+| `comment` | string | Optional release field; overrides `setComment`/`clearFields` |
 
 Unknown files, duplicates, missing coverage, invalid extensions or paths,
 empty values, and invalid integers fail before writes. JSON/CSV file parsing
@@ -100,6 +104,29 @@ GraphQL, and MCP accept only a JSON number, with GraphQL typing it as `Int`.
 > record was **silently accepted and discarded** — no error, no tag write.
 > Manifests written against older builds therefore appeared to succeed while
 > having no effect on the year tag.
+
+### Release fields (`label`, `catalogNumber`, `barcode`, `comment`)
+
+Each record may carry any of the four release fields. A record value beats the
+album-wide setter (`setLabel`, …) and an album-wide `clearFields` entry for
+that track only; records that omit a field inherit the album-wide behaviour.
+The album-wide setters and `clearFields` are compatible with `setMetadata` and
+with concatenate mode. See [album-organization.md](album-organization.md#release-fields)
+for the tags written per container.
+
+- **CLI (JSON and CSV):** an empty string — an empty CSV cell or JSON `""` —
+  means absent, matching `year`. Whitespace-only and non-string values (for
+  example a barcode typed as a JSON number, which would drop leading zeros) are
+  rejected naming the record index.
+- **REST, GraphQL, MCP:** values must be non-empty strings; `""` is rejected.
+- Values are written verbatim, without trimming or format checks.
+
+```json
+[
+  { "filename": "01.flac", "artist": "Hans Zimmer", "album": "Gladiator", "trackNumber": 1, "title": "Opening – Fields",
+    "label": "La-La Land Records", "catalogNumber": "LLLCD 1670", "barcode": "826924167021" }
+]
+```
 
 `setMetadata` conflicts with set-artist, set-album, non-default album strategy,
 track reset, and artist/album-artist swap options. Disc inference also

@@ -1,6 +1,7 @@
 import { type IAudioMetadata, parseFile } from 'music-metadata'
 
 import type { AudioTagFix } from './audio-tags.js'
+import { findUnpersistedReleaseFields } from './release-tag-verification.js'
 
 /** ID3v2.3 text frames are single-valued; node-taglib-sharp stores multi-value lists joined. */
 const ID3V2_3_LIST_SEPARATOR = '/'
@@ -82,9 +83,13 @@ export function findUnpersistedTagFields(metadata: IAudioMetadata, fix: AudioTag
     ['producers', fix.producers === undefined || matchesList(producers, fix.producers)],
     ['title', fix.title === undefined || common.title === fix.title],
     ['trackNumber', fix.trackNumber === undefined || common.track.no === fix.trackNumber],
+    ['year', fix.year === undefined || common.year === fix.year],
   ]
 
-  return checks.flatMap(([field, matched]) => matched ? [] : [field])
+  return [
+    ...checks.flatMap(([field, matched]) => matched ? [] : [field]),
+    ...findUnpersistedReleaseFields(metadata, fix),
+  ]
 }
 
 export async function verifyTagFix(path: string, fix: AudioTagFix): Promise<void> {

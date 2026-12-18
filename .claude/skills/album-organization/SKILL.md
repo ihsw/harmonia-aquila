@@ -113,6 +113,16 @@ they are not duplicate-resolution or album-directory cleanup tools.
   accept the complete record array inline. Read
   [the set-metadata contract](../../../docs/organize-files-set-metadata.md)
   before constructing the JSON or CSV file.
+- Use the release-field options for label, catalog number, barcode, and comment
+  only with values from a trusted source (the physical release, MusicBrainz, or
+  Discogs). `setLabel`, `setCatalogNumber`, `setBarcode`, and `setComment`
+  apply to every selected track; per-track `label`, `catalogNumber`, `barcode`,
+  and `comment` keys on `setMetadata` records override them. Use `clearFields`
+  (for example `["label"]`) to remove junk such as an uploader tag; it cannot be
+  combined with the same field's album-wide setter. Keep barcodes as strings.
+  Review every `label`/`newLabel`-style pair in the dry run, and remember that
+  with artist filename strategy `label` the new label changes the destination
+  folder. Confirm the result with `summarize-source-dir` on the organized copy.
 
 ## CLI playbook
 

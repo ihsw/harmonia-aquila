@@ -216,15 +216,72 @@ preferring `common.producer` whenever a container does populate it. Without this
 fallback every non-empty `--producer-strategy` run against an `.mp3` would be
 rejected despite writing correctly.
 
-One gap is known and deliberate: `year` is written but never verified. Adding a
-check risks a new false rejection of exactly the kind described above, so the
-tag is trusted rather than confirmed.
+`year` is verified like every other field: the read-back `common.year` must equal
+the requested integer. Only the year is compared, so a FLAC `DATE` holding a full
+date (`2010-07-09`), an ID3v2.3 `TYER`, and an ID3v2.4 `TDRC` all verify; the
+round-trip suite `__tests__/lib/albums/release-tags-round-trip.test.ts` covers
+each container.
+
+Release fields (below) are verified after every write as well: a set field must
+read back as exactly the requested value, and a cleared field must read back
+absent. A mismatch fails with the usual `Metadata was not persisted: <fields>`.
 
 Note that verification is what refuses to publish; it is not what cleans up
 afterwards. A run that fails for any reason still leaves the album directory it
 created behind, and under the default `--destination-strategy error` that empty
 directory blocks the retry with `Destination album directories already exist:`.
 Remove it before re-running.
+
+## Release fields
+
+`organize-files` can set or clear four release-level tags on destination copies:
+`label`, `catalogNumber`, `barcode`, and `comment`. Each holds one string.
+
+| Input | CLI | REST / GraphQL / MCP |
+| --- | --- | --- |
+| Album-wide value | `--set-label`, `--set-catalog-number`, `--set-barcode`, `--set-comment` | `setLabel`, `setCatalogNumber`, `setBarcode`, `setComment` |
+| Remove the field | `--clear-fields <fields...>` | `clearFields: ["label", …]` |
+| Per-track value | `label`, `catalogNumber`, `barcode`, `comment` in `--set-metadata` | the same keys on `setMetadata` records |
+
+For each track and field the precedence is: the track's `setMetadata` value,
+then the album-wide setter, then `clearFields`, otherwise unchanged. A track
+value therefore overrides an album-wide clear for that track only. Naming a
+field in `clearFields` while also passing its album-wide setter is rejected
+before any file is read (`--clear-fields label conflicts with --set-label`).
+Unknown `clearFields` names, empty or whitespace-only setters, and non-string
+record values are rejected too. Values are written verbatim, and barcodes and
+catalog numbers are not format-checked. The options combine freely with
+`setMetadata`, every `discStrategy`, and `allowMultipleAlbums`; album-wide
+values apply to every track in the run, including every album of a
+multi-album run.
+
+The dry run reports a before/after pair only for touched fields —
+`label`/`newLabel`, `catalogNumber`/`newCatalogNumber`, `barcode`/`newBarcode`,
+`comment`/`newComment` — with `''` as the before value when the source had none
+and as the after value for a clear. With `--artist-filename-strategy label` the
+destination folder uses the effective label, so `--set-label` changes the plan
+and clearing the label fails with `… is missing required metadata: label`.
+
+Tags written per container:
+
+| Field | FLAC (Vorbis comment) | MP3 (ID3v2.3 / ID3v2.4) |
+| --- | --- | --- |
+| `label` | `LABEL` | `TPUB` |
+| `catalogNumber` | `CATALOGNUMBER` | `TXXX` description `CATALOGNUMBER` |
+| `barcode` | `BARCODE` | `TXXX` description `BARCODE` |
+| `comment` | `COMMENT` | `COMM` with an empty description |
+
+FLAC labels go to `LABEL`, never `ORGANIZATION`: `music-metadata` does not read
+`ORGANIZATION`, so a label written there would be invisible to the summary,
+validation, and verification. A clear removes only `LABEL`; a stale
+`ORGANIZATION` field from another tagger is left alone. MP3 `TXXX` writes first
+remove every frame whose description matches case-insensitively, so differently
+cased duplicates cannot survive. Comment writes replace only descriptor-less
+`COMM` frames, so iTunes `iTunNORM`/`iTunPGAP` frames are preserved, and an
+existing ID3v1 comment is kept in step because `music-metadata` falls back to it
+when ID3v2 has no comment frame. `summarize-source-dir` reports `label`,
+`catalogNumber`, `barcode`, and `comment` (the descriptor-less comment) so values
+can be checked before and after organizing.
 
 ## Reconciled suitable-candidate processing spec
 

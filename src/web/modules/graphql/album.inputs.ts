@@ -45,6 +45,15 @@ export class AlbumSetMetadataRecordInput {
   @Field(() => String)
   public artist!: string
 
+  @Field(() => String, { nullable: true })
+  public barcode?: string
+
+  @Field(() => String, { nullable: true })
+  public catalogNumber?: string
+
+  @Field(() => String, { nullable: true })
+  public comment?: string
+
   @Field(() => Int, { nullable: true })
   public discNumber?: number
 
@@ -53,6 +62,9 @@ export class AlbumSetMetadataRecordInput {
 
   @Field(() => String)
   public filename!: string
+
+  @Field(() => String, { nullable: true })
+  public label?: string
 
   @Field(() => Int, { nullable: true })
   public sourceIndex?: number
@@ -87,6 +99,9 @@ export class AlbumOrganizeFilesInput {
   @Field(() => String, { nullable: true })
   public artistFilenameStrategy?: string
 
+  @Field(() => [String], { nullable: true })
+  public clearFields?: string[]
+
   @Field(() => String, { nullable: true })
   public destinationStrategy?: string
 
@@ -119,6 +134,18 @@ export class AlbumOrganizeFilesInput {
 
   @Field(() => String, { nullable: true })
   public setArtist?: string
+
+  @Field(() => String, { nullable: true })
+  public setBarcode?: string
+
+  @Field(() => String, { nullable: true })
+  public setCatalogNumber?: string
+
+  @Field(() => String, { nullable: true })
+  public setComment?: string
+
+  @Field(() => String, { nullable: true })
+  public setLabel?: string
 
   @Field(() => [AlbumSetMetadataRecordInput], { nullable: true })
   public setMetadata?: AlbumSetMetadataRecordInput[]

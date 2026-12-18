@@ -10,6 +10,7 @@ import type {
   NormalizedMetadataFixOptions,
   ProducerStrategy,
 } from './metadata-fix-types.js'
+import { assertReleaseOptionConflicts, normalizeReleaseSetters, parseClearFields } from './release-fields.js'
 
 function parseDestinationStrategy(value: string | undefined): DestinationStrategy {
   const strategy = value ?? 'error'
@@ -87,6 +88,7 @@ function validateOptionConflicts(options: NormalizedMetadataFixOptions): void {
   if (options.discStrategy === 'infer' && options.resetTrack) {
     throw new UserInputError('--disc-strategy infer conflicts with --reset-track')
   }
+  assertReleaseOptionConflicts(options.releaseSetters, options.clearFields)
   validateSetMetadataConflicts(options)
 }
 
@@ -114,9 +116,11 @@ export function normalizeMetadataFixOptions(options: MetadataFixOptions): Normal
   const normalized: NormalizedMetadataFixOptions = {
     albumArtistsStrategy: parseAlbumArtistsStrategy(options.albumArtistsStrategy),
     albumStrategy: parseAlbumStrategy(options.albumStrategy),
+    clearFields: parseClearFields(options.clearFields),
     destinationStrategy: parseDestinationStrategy(options.destinationStrategy),
     discStrategy: parseDiscStrategy(options.discStrategy),
     producerStrategy: parseProducerStrategy(options.producerStrategy),
+    releaseSetters: normalizeReleaseSetters(options),
     resetTrack: options.resetTrack === true,
     setAlbum: options.setAlbum,
     setAlbumArtist: options.setAlbumArtist,

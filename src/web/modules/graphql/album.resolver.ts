@@ -3,6 +3,7 @@ import { Args, Mutation, Query, Resolver } from '@nestjs/graphql'
 
 import { listAlbumSourceDir, type ListAlbumSourceDirJsonOutput } from '../../../lib/albums/list.js'
 import { organizeAlbumFiles, type OrganizeFilesJsonOutput } from '../../../lib/albums/organize-files.js'
+import { assertNoEmptyReleaseValues } from '../../../lib/albums/release-fields.js'
 import { summarizeAlbumSourceDir, type SummarizeSourceDirJsonOutput } from '../../../lib/albums/summarize-source-dir.js'
 import { validateAlbumSourceDir, type ValidateAlbumSourceDirJsonOutput } from '../../../lib/albums/validate.js'
 import { WebPathResolver } from '../../providers/path-resolver.js'
@@ -79,6 +80,7 @@ export class AlbumResolver {
   public async albumOrganizeFiles(
     @Args('input', { type: () => AlbumOrganizeFilesInput }) input: AlbumOrganizeFilesInput,
   ): Promise<OrganizeFilesJsonOutput> {
+    assertNoEmptyReleaseValues(input.setMetadata)
     return organizeAlbumFiles({
       destDir: this.pathResolver.destDir,
       ...(await resolveOrganizeSourceOptions(this.pathResolver, input.albumDirs)),
@@ -87,6 +89,7 @@ export class AlbumResolver {
       ...optionalEntry('albumStrategy', input.albumStrategy),
       ...optionalEntry('allowMultipleAlbums', input.allowMultipleAlbums),
       ...optionalEntry('artistFilenameStrategy', input.artistFilenameStrategy),
+      ...optionalEntry('clearFields', input.clearFields),
       ...optionalEntry('destinationStrategy', input.destinationStrategy),
       ...optionalEntry('discStrategy', input.discStrategy),
       ...optionalEntry('execute', input.execute),
@@ -98,6 +101,10 @@ export class AlbumResolver {
       ...optionalEntry('setAlbum', input.setAlbum),
       ...optionalEntry('setAlbumArtist', input.setAlbumArtist),
       ...optionalEntry('setArtist', input.setArtist),
+      ...optionalEntry('setBarcode', input.setBarcode),
+      ...optionalEntry('setCatalogNumber', input.setCatalogNumber),
+      ...optionalEntry('setComment', input.setComment),
+      ...optionalEntry('setLabel', input.setLabel),
       ...optionalEntry('setMetadataRecords', input.setMetadata),
       ...optionalEntry('swapArtistAlbumartist', input.swapArtistAlbumartist),
       ...optionalEntry('titleFilenameStrategy', input.titleFilenameStrategy),

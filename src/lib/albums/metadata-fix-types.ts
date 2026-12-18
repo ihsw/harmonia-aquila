@@ -1,19 +1,28 @@
 import type { SetMetadataRecord } from '../../commands/manage-albums/helpers/set-metadata.js'
 
 import type { AudioTagFix } from './audio-tags.js'
+import type { ReleaseField, ReleaseValues } from './release-fields.js'
 
 export interface MetadataFixJsonOutputRow {
   album: string
   artist: string
   title: string
   albumartists?: string[]
+  barcode?: string
+  catalogNumber?: string
+  comment?: string
   discNumber?: number | null
   discTotal?: number | null
+  label?: string
   newAlbum?: string
   newAlbumartists?: string[]
   newArtists?: string[]
+  newBarcode?: string
+  newCatalogNumber?: string
+  newComment?: string
   newDiscNumber?: number
   newDiscTotal?: number
+  newLabel?: string
   newProducers?: string[]
   newTitle?: string
   newTrackNumber?: number
@@ -26,6 +35,7 @@ export interface MetadataFixJsonOutputRow {
 export interface MetadataFixOptions {
   albumArtistsStrategy?: string
   albumStrategy?: string
+  clearFields?: string[]
   destinationStrategy?: string
   discStrategy?: string
   producerStrategy?: string
@@ -33,6 +43,10 @@ export interface MetadataFixOptions {
   setAlbum?: string
   setAlbumArtist?: string
   setArtist?: string
+  setBarcode?: string
+  setCatalogNumber?: string
+  setComment?: string
+  setLabel?: string
   setMetadata?: string
   setMetadataRecords?: SetMetadataRecord[]
   swapArtistAlbumartist?: boolean
@@ -50,6 +64,9 @@ export interface ParsedAlbumSource {
   albumArtists: string[]
   artist: string
   artists: string[]
+  barcode: string
+  catalogNumber: string
+  comment: string
   discNumber: number | null
   discTotal: number | null
   filename: string
@@ -71,6 +88,7 @@ export interface EffectiveAlbumMetadata {
   artist: string
   discNumber: number | null
   discTotal: number | null
+  labels: string[]
   producers: string[]
   title: string
   trackNumber: number | null
@@ -87,9 +105,11 @@ export interface PlannedMetadataFix {
 export interface NormalizedMetadataFixOptions {
   albumArtistsStrategy: AlbumArtistsStrategy
   albumStrategy: AlbumStrategy
+  clearFields: ReleaseField[]
   destinationStrategy: DestinationStrategy
   discStrategy: DiscStrategy
   producerStrategy: ProducerStrategy
+  releaseSetters: ReleaseValues
   resetTrack: boolean
   setAlbum: string | undefined
   setAlbumArtist: string | undefined

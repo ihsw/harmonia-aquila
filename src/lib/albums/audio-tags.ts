@@ -9,7 +9,11 @@ import {
 } from 'node-taglib-sharp'
 import { extname } from 'node:path'
 
-export interface AudioTagFix {
+import type { ReleaseTagFix } from './release-fields.js'
+import { writeReleaseTags } from './release-tags.js'
+
+/** Release-field keys (`barcode`, `catalogNumber`, `comment`, `label`) come from `ReleaseTagFix`. */
+export interface AudioTagFix extends ReleaseTagFix {
   album?: string
   albumArtists?: string[]
   artists?: string[]
@@ -127,6 +131,7 @@ export function writeAudioTagFix(filePath: string, tagFix: AudioTagFix): void {
       audioFile.tag.year = tagFix.year
     }
 
+    writeReleaseTags(audioFile, filePath, tagFix)
     audioFile.save()
   }
   finally {

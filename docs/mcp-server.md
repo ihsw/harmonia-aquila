@@ -126,7 +126,29 @@ required only for a filename that repeats across directories under
 `discStrategy: "concatenate"`. A record may also carry an optional `year`
 (integer 1000–9999); it is set-only, is permitted under
 `discStrategy: "concatenate"`, and surfaces in `tagChanges` as the
-`year`/`newYear` pair.
+`year`/`newYear` pair. Records may also carry the release fields `label`,
+`catalogNumber`, `barcode`, and `comment` as non-empty strings; the shared
+schema rejects `""` and non-string values (keep barcodes as strings so leading
+zeros survive).
+
+Release fields can also be set album-wide with `setLabel`, `setCatalogNumber`,
+`setBarcode`, and `setComment`, or removed with `clearFields` (an array of those
+four names). A record value beats the album-wide setter and `clearFields` for
+that track. Unknown names, a field both cleared and set album-wide, and blank
+setters come back as tool-error content before any file is read. Touched fields
+appear in `tagChanges` as `label`/`newLabel`, `catalogNumber`/`newCatalogNumber`,
+`barcode`/`newBarcode`, and `comment`/`newComment` (`""` for an absent source
+value or a clear), and `manage_albums_summarize_source_dir` rows include
+`barcode`, `catalogNumber`, and `comment`. Example arguments:
+
+```json
+{
+  "albumDir": "hans-zimmer/Gladiator/CD 1/",
+  "setLabel": "La-La Land Records",
+  "setCatalogNumber": "LLLCD 1670",
+  "clearFields": ["comment"]
+}
+```
 
 ## Album tool contracts
 
@@ -141,7 +163,7 @@ the source root.
 | `manage_albums_list` | none | `prefix: string` |
 | `manage_albums_summarize_source_dir` | `dirName: string` | `ignoreNonAudioFiles: boolean`, `limit: non-negative integer` |
 | `manage_albums_validate` | `dirName: string` | `artistFilenameStrategy: string`, `titleFilenameStrategy: string`, `ignoreNonAudioFiles: boolean`, `limit: non-negative integer` |
-| `manage_albums_organize_files` | `albumDir: string` ending in `/`, or `albumDirs: string[]` of at least two slash-terminated entries | `albumArtStrategy: string`; `setMetadata`: non-empty metadata-record array; strategy/set fields: strings; `allowMultipleAlbums`, `execute`, `ignoreAudioFilesWithoutTracks`, `ignoreNonAudioFiles`, `resetTrack`, `swapArtistAlbumartist`: booleans; `limit`: non-negative integer |
+| `manage_albums_organize_files` | `albumDir: string` ending in `/`, or `albumDirs: string[]` of at least two slash-terminated entries | `albumArtStrategy: string`; `setMetadata`: non-empty metadata-record array; `clearFields`: string array of `barcode`, `catalogNumber`, `comment`, `label`; strategy/set fields (including `setLabel`, `setCatalogNumber`, `setBarcode`, `setComment`): strings; `allowMultipleAlbums`, `execute`, `ignoreAudioFilesWithoutTracks`, `ignoreNonAudioFiles`, `resetTrack`, `swapArtistAlbumartist`: booleans; `limit`: non-negative integer |
 
 Strategy values are validated by the shared album operations. Defaults are
 `artist`, `title`, `error`, and `no change`, as applicable. MCP uses native

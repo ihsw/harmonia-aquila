@@ -37,9 +37,14 @@ describe('organize-files metadata repair', () => {
       trackNumber: 1,
       year: 2004,
     }]
-    vi.mocked(parseFile).mockResolvedValue(makeAudioMetadata({
-      album: 'Album', artist: 'Artist', title: 'Title', track: { no: 1, of: null }, year: 2005,
-    }))
+    // Source read reports 2005; the post-write read-back reports the written 2004 (FR-14 verifies year).
+    vi.mocked(parseFile)
+      .mockResolvedValueOnce(makeAudioMetadata({
+        album: 'Album', artist: 'Artist', title: 'Title', track: { no: 1, of: null }, year: 2005,
+      }))
+      .mockResolvedValue(makeAudioMetadata({
+        album: 'Album', artist: 'Artist', title: 'Title', track: { no: 1, of: null }, year: 2004,
+      }))
 
     await organizeAlbumFiles({ destDir, execute: true, setMetadataRecords: records, sourceDir })
 

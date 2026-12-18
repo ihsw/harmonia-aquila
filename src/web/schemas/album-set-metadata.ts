@@ -15,9 +15,13 @@ const filenameSchema = nonEmptyString
 export const albumSetMetadataRecordSchema = z.object({
   album: nonEmptyString,
   artist: nonEmptyString,
+  barcode: nonEmptyString.optional(),
+  catalogNumber: nonEmptyString.optional(),
+  comment: nonEmptyString.optional(),
   discNumber: z.number().int().positive().optional(),
   discTotal: z.number().int().positive().optional(),
   filename: filenameSchema,
+  label: nonEmptyString.optional(),
   sourceIndex: z.number().int().positive().optional(),
   title: nonEmptyString,
   trackNumber: z.number().int().positive(),

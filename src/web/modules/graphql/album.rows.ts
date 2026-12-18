@@ -1,5 +1,7 @@
 /* eslint-disable max-classes-per-file -- GraphQL result declarations form one API contract. */
-import { Field, Int, ObjectType } from '@nestjs/graphql'
+import { Field, ObjectType } from '@nestjs/graphql'
+
+import { AlbumMetadataChangesRow } from './album-metadata-changes.row.js'
 
 @ObjectType()
 export class AlbumSummaryRow {
@@ -13,10 +15,19 @@ export class AlbumSummaryRow {
   public artist!: string
 
   @Field(() => String)
+  public barcode!: string
+
+  @Field(() => String)
   public bitDepth!: string
 
   @Field(() => String)
   public bitrate!: string
+
+  @Field(() => String)
+  public catalogNumber!: string
+
+  @Field(() => String)
+  public comment!: string
 
   @Field(() => String)
   public discNumber!: string
@@ -92,63 +103,6 @@ export class AlbumValidationRow {
 
   @Field(() => String)
   public trackNumber!: string
-}
-
-@ObjectType()
-export class AlbumMetadataChangesRow {
-  @Field(() => String)
-  public album!: string
-
-  @Field(() => [String], { nullable: true })
-  public albumartists?: string[]
-
-  @Field(() => String)
-  public artist!: string
-
-  @Field(() => Int, { nullable: true })
-  public discNumber?: number
-
-  @Field(() => Int, { nullable: true })
-  public discTotal?: number
-
-  @Field(() => [String], { nullable: true })
-  public newAlbumartists?: string[]
-
-  @Field(() => [String], { nullable: true })
-  public newArtists?: string[]
-
-  @Field(() => Int, { nullable: true })
-  public newDiscNumber?: number
-
-  @Field(() => Int, { nullable: true })
-  public newDiscTotal?: number
-
-  @Field(() => String, { nullable: true })
-  public newAlbum?: string
-
-  @Field(() => [String], { nullable: true })
-  public newProducers?: string[]
-
-  @Field(() => String, { nullable: true })
-  public newTitle?: string
-
-  @Field(() => Int, { nullable: true })
-  public newTrackNumber?: number
-
-  @Field(() => Int, { nullable: true })
-  public newYear?: number
-
-  @Field(() => [String], { nullable: true })
-  public producers?: string[]
-
-  @Field(() => String)
-  public title!: string
-
-  @Field(() => String, { nullable: true })
-  public trackNumber?: string
-
-  @Field(() => Int, { nullable: true })
-  public year?: number
 }
 
 @ObjectType()

@@ -26,7 +26,7 @@ function albumDestinationKey(fix: PlannedMetadataFix, artistStrategy: ArtistFile
     artistStrategy,
     fix.effective.artist,
     fix.effective.albumArtist,
-    fix.source.labels,
+    fix.effective.labels,
     fix.effective.producers,
   )
 
@@ -95,7 +95,7 @@ export function planOrganizationCopies(
       artistStrategy,
       effective.artist,
       effective.albumArtist,
-      source.labels,
+      effective.labels,
       effective.producers,
     )
     const titleFilename = titleStrategy === 'subtitle' ? source.subtitle : effective.title

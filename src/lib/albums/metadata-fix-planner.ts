@@ -10,6 +10,8 @@ import type {
   PlannedMetadataFix,
 } from './metadata-fix-types.js'
 import { formatMetadataValues } from './organization-plan.js'
+import { effectiveLabels, planReleaseFix, releaseRowEntries } from './release-fields.js'
+
 function uniqueSorted(values: string[]): string[] {
   return [...new Set(values)].sort((left, right) => left.localeCompare(right))
 }
@@ -104,6 +106,7 @@ function projectMetadata(source: ParsedAlbumSource, tagFix: PlannedMetadataFix['
       : tagFix.discTotal.kind === 'clear'
         ? null
         : tagFix.discTotal.value,
+    labels: effectiveLabels(source, tagFix),
     producers: tagFix.producers ?? source.producers,
     title: tagFix.title ?? source.title,
     trackNumber: tagFix.trackNumber ?? source.trackNumber,
@@ -150,6 +153,7 @@ function planSource(
   const trackNumber = record?.trackNumber ?? tracksByPath.get(source.sourcePath)
   const disc = discsBySourcePath.get(source.sourcePath)
   const year = record?.year
+  const release = planReleaseFix(record, options.releaseSetters, options.clearFields)
   const tagFix = {
     ...(album === undefined ? {} : { album }),
     ...(albumArtists === undefined ? {} : { albumArtists }),
@@ -164,6 +168,7 @@ function planSource(
     ...(title === undefined ? {} : { title }),
     ...(trackNumber === undefined ? {} : { trackNumber }),
     ...(year === undefined ? {} : { year }),
+    ...release,
   }
   return {
     effective: projectMetadata(source, tagFix),
@@ -182,6 +187,7 @@ function planSource(
       ...(title === undefined ? {} : { newTitle: title }),
       ...(trackNumber === undefined ? {} : { newTrackNumber: trackNumber, trackNumber: source.trackNumber ?? '' }),
       ...(year === undefined ? {} : { newYear: year, year: source.year }),
+      ...releaseRowEntries(source, release),
     },
     source,
     tagFix,
